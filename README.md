@@ -95,6 +95,8 @@ All of them are read-only. Paths, environment overrides and per-agent details: [
 --no-open         Don't open the browser
 --private         Hide prompts, replies and titles — status only (screen-share safe)
 --json            Print one snapshot as JSON and exit
+--report          Print a Markdown report of the last 7 days per project and exit
+--days <n>        Days the report covers, today included (default 7)
 --demo            Show a made-up team instead of your sessions (screenshots, trying it out)
 --stop            Stop a running dashboard (or say /myoffice stop)
 --update          git pull the latest version and restart (or say /myoffice update)
@@ -107,6 +109,19 @@ All of them are read-only. Paths, environment overrides and per-agent details: [
 Running it again while it's up just reopens the tab.
 
 **Updates:** it keeps itself up to date. The page checks this repo's `package.json` about every half hour; when a newer version is out it runs `git pull --ff-only` in the install folder and restarts the dashboard. If that pull fails (say you changed files in the clone), an **Update** button stays on the page instead. `--update` or `/myoffice update` does the same from the command line. Set `WMAD_NO_UPDATE_CHECK=1` to turn checking and updating off.
+
+## Daily report
+
+`--report` prints what your agents did over the last days, one table per day:
+
+```
+node bin/cli.js --report             # the last 7 days, today included
+node bin/cli.js --report --days 1    # today only
+node bin/cli.js --report --json      # the same data as JSON
+node bin/cli.js --report --private   # leave out session titles
+```
+
+Each project row shows active time, turns, tokens, sessions, agents and up to three session titles. **Active** counts the minutes in which a session logged events no more than five minutes apart; parallel sessions in the same project count each minute once. Turns and tokens are counted for the agents whose logs record them (Claude Code, Codex, Antigravity); the report reads each log touched in the period whole, so it can take a few seconds with large histories.
 
 ## Privacy
 
