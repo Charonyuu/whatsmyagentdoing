@@ -226,6 +226,7 @@ export class Office3D extends window.Office {
     this.scene.add(this.room);
     this.screens.clear();
     this.blinkers = [];
+    this.rods = null; // a rebuilt room may have no foosball table (#23)
     const { W, D, OW, MR, PY } = plan;
     const dark = this.pal.dark;
 
@@ -557,6 +558,7 @@ export class Office3D extends window.Office {
     this.scene.add(this.room);
     this.screens.clear();
     this.blinkers = [];
+    this.rods = null; // a rebuilt room may have no foosball table (#23)
     this.bobbers = [];
     this.flames = [];
     this.pendants = [];
