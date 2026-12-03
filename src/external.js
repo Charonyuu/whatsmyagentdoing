@@ -24,6 +24,8 @@ function candidates(home, env) {
       env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'hermes', 'state.db'),
       path.join(home, '.hermes', 'state.db'),
     ].filter(Boolean),
+    // A state directory, not a file: one gateway keeps a database per agent under it.
+    openclaw: [env.OPENCLAW_STATE_DIR || path.join(env.OPENCLAW_HOME || home, '.openclaw')],
   };
 }
 
@@ -50,6 +52,13 @@ function database(candidates) {
     } catch {}
   }
   return null;
+}
+
+// Runs read(db) on one database and always closes it; null if it cannot be read.
+function withDatabase(file, read) {
+  const db = database([file]);
+  if (!db) return null;
+  try { return read(db); } catch { return null; } finally { db.close(); }
 }
 
 function session(agent, id, fields) {
@@ -287,12 +296,81 @@ function hermes(db, since) {
   return out;
 }
 
+// --- openclaw -------------------------------------------------------------
+
+// An open window (no ended_at, no status) whose transcript moved this recently
+// counts as working. OpenClaw never writes "running" for a live turn, and an
+// idle window that was never closed looks the same apart from its timestamps.
+// shortcut: freshness only, so a long silent tool call reads idle; ask the
+// gateway (sessions.list activeOnly) if that proves too coarse.
+const OPENCLAW_FRESH_MS = 30000;
+
+function openclawState(win, now, approval) {
+  if (approval) return { status: 'waiting', activity: approval.source_tool_name || 'Approval' };
+  if (win.ended_at != null || win.status) {
+    if (win.status === 'failed') return { status: 'error', error: 'Turn failed' };
+    if (win.status === 'timeout') return { status: 'error', error: 'Timed out' };
+    if (win.status === 'killed') return { status: 'interrupted' };
+    // "running" with ended_at set is a run a gateway restart cut off.
+    if (win.status === 'running') return { status: win.ended_at != null ? 'interrupted' : 'thinking' };
+    return { status: 'done' };
+  }
+  const last = Math.max(win.transcript_updated_at || 0, win.updated_at || 0);
+  return { status: now - last <= OPENCLAW_FRESH_MS ? 'thinking' : 'idle' };
+}
+
+// Pending approvals live in the gateway-wide database, keyed by agent and session key.
+function openclawApprovals(stateDir, now) {
+  const rows = withDatabase(path.join(stateDir, 'state', 'openclaw.sqlite'), (db) => db.prepare(
+    `select source_agent_id, source_session_key, source_tool_name from operator_approvals
+     where status = 'pending' and expires_at_ms > ?`).all(now)) || [];
+  return new Map(rows.map((r) => [`${r.source_agent_id}\n${r.source_session_key}`, r]));
+}
+
+function openclawAgent(db, agentId, since, now, approvals) {
+  const rows = db.prepare(`select n.session_key, n.parent_session_key, n.display_name, n.label,
+      w.session_id, w.status, w.started_at, w.ended_at, w.updated_at, w.transcript_updated_at, w.model
+    from session_nodes n join session_windows w on w.session_id = n.current_session_id
+    where n.archived_at is null and (w.updated_at >= ? or w.transcript_updated_at >= ?)
+    order by w.updated_at desc`).all(since, since);
+  // Session keys can carry channel peer ids (phone numbers), so they never
+  // leave this function: ids and parents use the window id instead.
+  const parentOf = db.prepare('select current_session_id from session_nodes where session_key = ?');
+  return rows.map((row) => {
+    const state = openclawState(row, now, approvals.get(`${agentId}\n${row.session_key}`));
+    const parent = row.parent_session_key ? parentOf.get(row.parent_session_key) : null;
+    return session('openclaw', row.session_id, {
+      parentId: parent ? parent.current_session_id : null,
+      title: clean(row.display_name || row.label) || agentId,
+      model: row.model,
+      status: state.status,
+      activity: state.activity,
+      error: state.error,
+      lastEventAt: Math.max(row.transcript_updated_at || 0, row.updated_at || 0),
+      startedAt: row.started_at,
+    });
+  });
+}
+
+function openclaw(stateDir, since, now) {
+  const agentsDir = path.join(stateDir, 'agents');
+  let agents;
+  try { agents = fs.readdirSync(agentsDir); } catch { return []; }
+  const approvals = openclawApprovals(stateDir, now);
+  const out = [];
+  for (const agentId of agents) {
+    const file = path.join(agentsDir, agentId, 'agent', 'openclaw-agent.sqlite');
+    out.push(...(withDatabase(file, (db) => openclawAgent(db, agentId, since, now, approvals)) || []));
+  }
+  return out;
+}
+
 // --- watcher hook ---------------------------------------------------------
 
 // Returns every opencode and hermes session inside the window. A database that
 // cannot be read is skipped and its sessions simply stay out of the office;
 // the file-based readers are untouched by any failure here.
-function poll(since, { home = os.homedir(), env = process.env } = {}) {
+function poll(since, { home = os.homedir(), env = process.env, now = Date.now() } = {}) {
   const out = [];
   if (!sqliteModule()) return out;
   const paths = candidates(home, env);
@@ -301,13 +379,14 @@ function poll(since, { home = os.homedir(), env = process.env } = {}) {
     if (!db) continue;
     try { out.push(...read(db, since)); } catch { /* keep the other agent's rows */ } finally { db.close(); }
   }
+  try { out.push(...openclaw(paths.openclaw[0], since, now)); } catch { /* keep the others */ }
   return out;
 }
 
 // The paths this process would read, for the CLI's "Reads (never writes)" list.
 function location() {
   const paths = candidates(os.homedir(), process.env);
-  return { opencode: paths.opencode[0], hermes: paths.hermes[0] };
+  return { opencode: paths.opencode[0], hermes: paths.hermes[0], openclaw: path.join(paths.openclaw[0], 'agents') };
 }
 
 // A Node without node:sqlite silently loses both agents, so say it once at
@@ -315,10 +394,11 @@ function location() {
 function notice({ home = os.homedir(), env = process.env, sqlite: available = sqliteModule() } = {}) {
   if (available) return null;
   const paths = candidates(home, env);
-  const found = [...paths.opencode, ...paths.hermes].filter((file) => fs.existsSync(file));
+  const found = [...paths.opencode, ...paths.hermes, path.join(paths.openclaw[0], 'agents')]
+    .filter((file) => fs.existsSync(file));
   if (!found.length) return null;
-  return `opencode and hermes sessions need Node.js 22.13 or newer (this is ${process.version}); `
+  return `opencode, hermes and openclaw sessions need Node.js 22.13 or newer (this is ${process.version}); `
     + 'their databases are being skipped, other agents are unaffected.';
 }
 
-module.exports = { poll, location, notice, opencodeState, opencodeV2State, hermesState };
+module.exports = { poll, location, notice, opencodeState, opencodeV2State, hermesState, openclawState };

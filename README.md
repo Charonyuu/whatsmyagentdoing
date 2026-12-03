@@ -4,7 +4,7 @@
 
 **Type `/myoffice` and see what every coding agent on your machine is doing — live, in a little office.**
 
-Who is thinking, who is running a tool, who is waiting for you, who just finished. Works with Claude Code, Codex, Gemini CLI, Antigravity CLI, Copilot CLI, OMP, Pi, Kimi Code, DeepSeek Harness, Grok Build, OpenCode and Hermes. Nothing leaves your machine.
+Who is thinking, who is running a tool, who is waiting for you, who just finished. Works with Claude Code, Codex, Gemini CLI, Antigravity CLI, Copilot CLI, OMP, Pi, Kimi Code, DeepSeek Harness, Grok Build, OpenCode, Hermes and OpenClaw. Nothing leaves your machine.
 
 **Website:** https://charonyuu.github.io/whatsmyagentdoing/
 
@@ -34,7 +34,7 @@ git clone --depth 1 https://github.com/Charonyuu/whatsmyagentdoing ~/.codex/skil
 
 Then type **`/myoffice`** (or just ask *"what are my agents doing?"*). The office opens in your browser.
 
-Needs Node.js 18+ (22.13+ to include OpenCode and Hermes). Nothing to `npm install` — the repo runs as cloned. Prefer no skill? `node bin/cli.js` from a clone works too.
+Needs Node.js 18+ (22.13+ to include OpenCode, Hermes and OpenClaw). Nothing to `npm install` — the repo runs as cloned. Prefer no skill? `node bin/cli.js` from a clone works too.
 
 ## What you get
 
@@ -83,6 +83,7 @@ Needs Node.js 18+ (22.13+ to include OpenCode and Hermes). Nothing to `npm insta
 | Grok Build | `~/.grok/sessions/` | `grok --resume` |
 | OpenCode | `~/.local/share/opencode/opencode.db` | `opencode --session` |
 | Hermes | `~/.hermes/state.db` (Windows: `%LOCALAPPDATA%\hermes`) | `hermes --resume` |
+| OpenClaw | `~/.openclaw/agents/*/agent/openclaw-agent.sqlite` | — |
 
 All of them are read-only. Paths, environment overrides and per-agent details: [How each agent is read](docs/agents.md). Sessions seen by a local Magpie gateway can be added too: [Magpie](docs/magpie.md). The Google Antigravity desktop app keeps its conversations in an undocumented binary store and isn't supported yet; its `agy` CLI is.
 
