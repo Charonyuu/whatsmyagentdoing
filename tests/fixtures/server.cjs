@@ -14,6 +14,7 @@ fs.writeFileSync(path.join(scene, 'manifest.json'), '{"name":"Fixture"}');
 fs.writeFileSync(path.join(scene, 'hello world.json'), '{"fixture":true}\n');
 fs.writeFileSync(path.join(scene, 'literal%name.json'), '{"percent":true}\n');
 fs.writeFileSync(path.join(scene, 'blocked.txt'), 'not an allowed HTTP MIME type');
+fs.mkdirSync(path.join(scene, 'unreadable.json'));
 fs.writeFileSync(path.join(USER_DIR, 'outside.json'), '{"outside":true}');
 
 const watcher = new EventEmitter();
@@ -79,6 +80,11 @@ async function main() {
           }
         }
       }
+    } else if (scenario === 'readerror') {
+      // A path that exists but cannot be read as a file (a directory named *.json)
+      // must fail that one response, not crash the dashboard.
+      await request('/scenes/fixture/unreadable.json').catch(() => {});
+      await ping();
     } else {
       assert.equal(scenario, 'guards');
       for (const url of ['/assets/%', '/scenes/%']) {

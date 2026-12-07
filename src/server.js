@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const http = require('http');
+const { pipeline } = require('stream');
 const { guessFromPrompts } = require('./lang');
 const path = require('path');
 
@@ -30,7 +31,8 @@ function serveFile(res, root, rel) {
   }
   // no-cache: a reinstalled scene pack or an updated clone must show up on reload
   res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' });
-  fs.createReadStream(file).pipe(res);
+  // pipeline destroys res if the read fails (EISDIR, EACCES, file removed): a bare pipe() leaves the 'error' unhandled and kills the process
+  pipeline(fs.createReadStream(file), res, () => {});
 }
 const ACTIVE = new Set(['thinking', 'tool', 'typing']);
 
@@ -150,7 +152,7 @@ function createServer(watcher, opts, { onShutdown, onRestart } = {}) {
     if (STATIC[url.pathname]) {
       const [file, type] = STATIC[url.pathname];
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
-      fs.createReadStream(path.join(PUBLIC, file)).pipe(res);
+      pipeline(fs.createReadStream(path.join(PUBLIC, file)), res, () => {});
     } else if (Object.keys(MOUNTS).some((m) => url.pathname.startsWith(m))) {
       const m = Object.keys(MOUNTS).find((k) => url.pathname.startsWith(k));
       let rel;
