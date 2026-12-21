@@ -249,3 +249,67 @@ test('a session in both opencode layouts is read from session_v2, and v1-only se
   assert.equal(rows.find((s) => s.id === 'ses_1').prompt, 'from v2');
   assert.equal(rows.find((s) => s.id === 'ses_legacy').title, 'legacy only');
 });
+
+// --- OpenClaw (one database per agent + a gateway-wide approvals database) ---
+
+function openclawFixture(dir) {
+  const state = path.join(dir, '.openclaw');
+  const agentDir = path.join(state, 'agents', 'main', 'agent');
+  fs.mkdirSync(agentDir, { recursive: true });
+  fs.mkdirSync(path.join(state, 'state'), { recursive: true });
+  const db = new sqlite.DatabaseSync(path.join(agentDir, 'openclaw-agent.sqlite'));
+  db.exec(`create table session_nodes (session_key text primary key, current_session_id text, updated_at integer,
+      status text, parent_session_key text, label text, display_name text, archived_at integer);
+    create table session_windows (session_id text primary key, session_key text, started_at integer, ended_at integer,
+      status text, updated_at integer, transcript_updated_at integer, model text);`);
+  const add = (key, id, win, node = {}) => {
+    db.prepare('insert into session_nodes values (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(key, id, win.updated_at, null, node.parent || null, null, node.name || null, node.archived || null);
+    db.prepare('insert into session_windows values (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, key, NOW - HOUR, win.ended_at ?? null, win.status ?? null, win.updated_at, win.transcript_updated_at ?? null, 'm1');
+  };
+  add('agent:main:whatsmyapp:+15550001', 'live', { updated_at: NOW - 2000, transcript_updated_at: NOW - 1900 }, { name: 'Support chat' });
+  add('agent:main:idle', 'stale', { updated_at: NOW - 10 * 60000 });
+  add('agent:main:done', 'finished', { updated_at: NOW - 5000, ended_at: NOW - 5000, status: 'done' });
+  add('agent:main:cut', 'restarted', { updated_at: NOW - 5000, ended_at: NOW - 5000, status: 'running' });
+  add('agent:main:sub', 'child', { updated_at: NOW - 60000 }, { parent: 'agent:main:whatsmyapp:+15550001' });
+  add('agent:main:asks', 'asking', { updated_at: NOW - 90000 });
+  add('agent:main:old', 'archived', { updated_at: NOW - 1000 }, { archived: NOW - 500 });
+  db.close();
+
+  const gw = new sqlite.DatabaseSync(path.join(state, 'state', 'openclaw.sqlite'));
+  gw.exec(`create table operator_approvals (approval_id text, status text, source_agent_id text, source_session_key text,
+    source_tool_name text, expires_at_ms integer)`);
+  gw.prepare('insert into operator_approvals values (?, ?, ?, ?, ?, ?)').run('a1', 'pending', 'main', 'agent:main:asks', 'exec', NOW + 60000);
+  gw.prepare('insert into operator_approvals values (?, ?, ?, ?, ?, ?)').run('a2', 'pending', 'main', 'agent:main:idle', 'exec', NOW - 1);
+  gw.close();
+  return state;
+}
+
+test('openclaw sessions are read from every agent database', { skip: !sqlite && 'node:sqlite is unavailable' }, (t) => {
+  const dir = root(t);
+  openclawFixture(dir);
+  const rows = poll(NOW - 24 * HOUR, { home: dir, env: {}, now: NOW }).filter((s) => s.agent === 'openclaw');
+  const by = Object.fromEntries(rows.map((s) => [s.id, s]));
+
+  assert.equal(by.archived, undefined, 'archived sessions stay out');
+  assert.equal(by.live.status, 'thinking', 'an open window with a fresh transcript is working');
+  assert.equal(by.live.title, 'Support chat');
+  assert.equal(by.live.lastEventAt, NOW - 1900);
+  assert.equal(by.stale.status, 'idle', 'an open window gone quiet is idle');
+  assert.equal(by.stale.title, 'main', 'no label falls back to the agent id, never the session key');
+  assert.equal(by.finished.status, 'done');
+  assert.equal(by.restarted.status, 'interrupted', 'running with ended_at set was cut off');
+  assert.equal(by.child.parentId, 'live');
+  assert.equal(by.child.subagent, true);
+  assert.equal(by.asking.status, 'waiting');
+  assert.equal(by.asking.activity, 'exec');
+  assert.ok(!JSON.stringify(rows).includes('+15550001'), 'session keys never reach the page');
+});
+
+test('openclaw honors OPENCLAW_STATE_DIR', { skip: !sqlite && 'node:sqlite is unavailable' }, (t) => {
+  const dir = root(t);
+  const state = openclawFixture(dir);
+  const rows = poll(NOW - 24 * HOUR, { home: path.join(dir, 'elsewhere'), env: { OPENCLAW_STATE_DIR: state }, now: NOW });
+  assert.equal(rows.filter((s) => s.agent === 'openclaw').length, 6);
+});

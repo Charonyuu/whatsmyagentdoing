@@ -16,6 +16,7 @@ No hooks, no config, no API keys. Every supported agent already writes its messa
 - Pi: `~/.pi/agent/sessions/<project>/*.jsonl`. Override with `PI_CODING_AGENT_SESSION_DIR` or `PI_CODING_AGENT_DIR`; Resume uses `pi --session`.
 - OpenCode: `~/.local/share/opencode/opencode.db`, sessions and messages from its `session` / `message` / `part` tables. Override with `OPENCODE_DB`.
 - Hermes: `%LOCALAPPDATA%\hermes\state.db`, sessions and messages from its `sessions` / `messages` tables. Override with `HERMES_HOME`.
+- OpenClaw: `~/.openclaw/agents/<agent>/agent/openclaw-agent.sqlite`, one database per agent, sessions from its `session_nodes` / `session_windows` tables, pending approvals from `~/.openclaw/state/openclaw.sqlite`. Override with `OPENCLAW_STATE_DIR` or `OPENCLAW_HOME`. OpenClaw does not mark a live turn on disk, so an open session whose transcript changed in the last 30 seconds shows as working; a long silent tool call reads idle. Gateways on PostgreSQL are not supported.
 
 `whatsmyagentdoing` tails those files (read-only), turns the latest event into a status, and pushes it to the page over Server-Sent Events. Set `CLAUDE_CONFIG_DIR` / `CODEX_HOME` / `GEMINI_CLI_HOME` if yours live elsewhere.
 
@@ -62,5 +63,5 @@ are reported rather than truncated into a misleading status.
 - Logs are written per finished block, not per token, so "Writing reply" means a reply block has landed and the turn isn't over — not a live keystroke stream.
 - Claude Code doesn't log permission prompts, so a tool waiting on your approval shows as "Running" until you answer (Codex and Gemini CLI do log it, so those show "Waiting for you"). Run `node bin/cli.js --install-hook` once to add an optional Notification hook to your Claude Code settings: on a permission or question prompt it writes a small marker to `~/.whatsmyagentdoing/waiting`, and the session shows "Waiting for you" until its log moves on. New Claude Code sessions pick it up; `--uninstall-hook` removes it. If you switch Node versions, run `--install-hook` again.
 - Gemini CLI writes its thoughts together with the reply, so between your prompt and its first tool call or reply it simply shows "Thinking".
-- OpenCode and Hermes keep their sessions in SQLite, which is read through Node's built-in `node:sqlite` (Node.js 22.13 and newer). On an older Node those two agents are skipped — the rest of the dashboard is unaffected — and the CLI prints a line saying so at startup.
+- OpenCode, Hermes and OpenClaw keep their sessions in SQLite, which is read through Node's built-in `node:sqlite` (Node.js 22.13 and newer). On an older Node those agents are skipped — the rest of the dashboard is unaffected — and the CLI prints a line saying so at startup.
 - The log formats aren't public APIs. If an update changes them, statuses may degrade — please open an issue.

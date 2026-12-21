@@ -23,6 +23,7 @@
     antigravity: ['#0ea5e9', '#38bdf8', '#0284c7', '#7dd3fc'],
     opencode: ['#2f6fd0', '#4a86e0', '#2559b0', '#7aa5ee'],
     hermes: ['#b4622d', '#d07c44', '#96501f', '#e2a374'],
+    openclaw: ['#d0443a', '#e0645a', '#b0352d', '#ee958d'],
   };
   // Official product icons, shared by both renderers and the page UI (OMP: a neutral monogram).
   // Load once per page from the same origin so video capture stays readable.
@@ -40,6 +41,7 @@
     antigravity: { label: 'Antigravity', short: 'Ag', color: '#0ea5e9', logo: '/assets/agents/antigravity.png' },
     opencode: { label: 'OpenCode', short: 'Oc', color: '#2f6fd0', logo: '/assets/agents/opencode.svg', mono: true },
     hermes: { label: 'Hermes', short: 'He', color: '#b4622d', logo: '/assets/agents/hermes.svg', mono: true },
+    openclaw: { label: 'OpenClaw', short: 'OCl', color: '#d0443a', logo: '/assets/agents/openclaw.svg' },
   };
   for (const badge of Object.values(AGENT_BADGES)) {
     badge.image = new Image();
