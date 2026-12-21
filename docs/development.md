@@ -13,6 +13,8 @@ including concurrent tools, approvals, explicit turn endings, metadata
 changes, forks, subagents and DSH compressed-log recovery. Compressed checks
 need either Node's zstd support or the `zstd` executable.
 
+`npm run test:report` checks the per-day counts behind `--report` (active minutes, turns, tokens), parallel sessions in one project, the day window and private mode.
+
 `npm run test:copilot` checks Copilot CLI parsing and discovery. `npm run test:antigravity` checks Antigravity CLI
 parsing, subagents and discovery. `npm run test:hook` checks the optional
 approval hook (marker files, settings install and removal, path validation) and the usage counts behind
