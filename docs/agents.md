@@ -29,11 +29,13 @@ locally bundled Magpie icons in the existing badge positions, with initials
 as a loading fallback. Resume buttons use `kimi --session`,
 `dsh tui --resume` and `grok --resume`, respectively.
 
-OpenCode and Hermes keep every session in one SQLite database instead of a log
+OpenCode, Hermes and OpenClaw keep their sessions in SQLite instead of a log
 file per session, so they are read through Node's built-in `node:sqlite` (22.13
-and newer) rather than tailed. A Node without it simply leaves these two agents
-out. Both databases are opened read-only, and Resume buttons use
-`opencode --session` and `hermes --resume`.
+and newer) rather than tailed. A Node without it simply leaves these agents
+out. All databases are opened read-only. Resume buttons use
+`opencode --session` and `hermes --resume`; OpenClaw has no resume command.
+OpenClaw keeps one database per agent under `~/.openclaw/agents/*/agent/`
+(override the root with `OPENCLAW_STATE_DIR` or `OPENCLAW_HOME`).
 
 The office legend follows the current sessions and client/subagent filters:
 clients appear when present and disappear when no matching sessions remain.

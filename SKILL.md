@@ -65,5 +65,5 @@ Ask before running it, since it changes their settings.
 
 Everything is read locally from the agents' own session folders (`~/.claude/projects`,
 `~/.codex/sessions`, `~/.gemini/tmp`, `~/.gemini/antigravity-cli`, `~/.copilot/session-state`, `~/.omp`, `~/.pi`, `~/.kimi-code`,
-`~/.dsh`, `~/.grok`, `~/.cline`) and databases (`~/.local/share/opencode/opencode.db`, `%LOCALAPPDATA%\hermes\state.db`);
+`~/.dsh`, `~/.grok`, `~/.cline`) and databases (`~/.local/share/opencode/opencode.db`, `%LOCALAPPDATA%\hermes\state.db`, `~/.openclaw/agents`);
 the server listens on 127.0.0.1 only and sends nothing anywhere.

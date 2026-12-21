@@ -47,3 +47,4 @@ geometry is not modified.
   https://github.com/earendil-works/pi/blob/main/apps/p2/public/icons/favicon.svg (MIT repository).
 - `cline.svg`: the Cline mark, retrieved 2026-12-12 from
   https://github.com/cline/cline/blob/main/apps/cline-hub/src/webview/public/cline-logo-filled.svg (Apache-2.0 repository).
+- `openclaw.svg`: a plain "OC" monogram drawn for this project, not OpenClaw's logo.
