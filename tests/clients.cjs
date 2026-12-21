@@ -392,3 +392,49 @@ test('DSH reads concatenated zstd frames, retains state during partial writes, t
   fs.appendFileSync(p, finish.subarray(4));
   assert.ok(cliRead(p).includes('turn/end'));
 });
+
+test('Cline takes its state from the manifest and the running tool from the messages', t => {
+  const f = fixture(t);
+  const dir = '.cline/data/sessions/s1/s1';
+  const manifest = (status, extra = {}) => f.write(`${dir}.json`, { version: 1, session_id: 's1', status, cwd: '/demo', model: 'm1',
+    started_at: new Date(NOW - 60000).toISOString(), metadata: { title: 'Fix it' }, ...extra });
+  const messages = (...list) => f.write(`${dir}.messages.json`, { version: 1, agent: 'lead', sessionId: 's1', messages: list });
+  const user = (text, extra) => ({ role: 'user', ts: NOW - 5000, content: [{ type: 'text', text }], ...extra });
+  const said = (text) => ({ role: 'assistant', content: [{ type: 'text', text }] });
+  const call = (name) => ({ role: 'assistant', content: [{ type: 'text', text: 'On it' }, { type: 'tool_use', id: 'a', name, input: {} }] });
+  const ask = user(`<mode_notice>switched</mode_notice><user_input mode="act">${'Example task '.repeat(40)}</user_input>`);
+  const step = () => { f.w.tick(); f.advance(); return f.w.sessions()[0]; };
+
+  manifest('running', { prompt: 'Example task' });
+  let s = step();
+  assert.equal(s.status, 'thinking', 'no messages file yet'); assert.equal(s.prompt, 'Example task');
+  assert.equal(s.id, 's1'); assert.equal(s.cwd, '/demo'); assert.equal(s.title, 'Fix it'); assert.equal(s.model, 'm1');
+
+  messages(ask, call('run_commands'));
+  s = step();
+  assert.equal(s.status, 'tool'); assert.equal(s.activity, 'run_commands');
+  assert.ok(s.prompt.startsWith('Example task'), 'a long wrapped prompt is kept'); assert.equal(s.turnStartedAt, NOW - 5000);
+
+  manifest('pending');
+  s = step(); assert.equal(s.status, 'waiting'); assert.equal(s.activity, 'run_commands');
+  const half = path.join(f.root, `${dir}.json`);
+  fs.writeFileSync(half, '{"status":"runn'); f.touch(half);
+  s = step(); assert.equal(s.status, 'waiting', 'a half-written manifest keeps the last state');
+  manifest('running'); messages(ask, call('ask_question'));
+  s = step(); assert.equal(s.status, 'waiting'); assert.equal(s.activity, 'Question');
+
+  messages(ask, said('All fixed'), user('Summary', { metadata: { kind: 'compaction_summary' } }), said('All fixed'));
+  manifest('idle');
+  s = step(); assert.equal(s.status, 'done'); assert.equal(s.reply, 'All fixed');
+  assert.ok(s.prompt.startsWith('Example task'), 'a compaction summary is not a prompt');
+
+  manifest('running');
+  s = step(); assert.equal(s.status, 'thinking', 'a follow-up turn starts from the manifest alone');
+  assert.ok(s.turnStartedAt > NOW, 'and is timed from there');
+  for (const [status, shown] of [['completed', 'done'], ['failed', 'error'], ['cancelled', 'interrupted']]) {
+    manifest(status); assert.equal(step().status, shown, status);
+  }
+  manifest('idle'); messages();
+  assert.equal(step().status, 'idle', 'an unused session is not done');
+  assert.equal(f.w.sessions().length, 1);
+});

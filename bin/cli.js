@@ -15,7 +15,7 @@ const pkg = require('../package.json');
 const EXTERNAL_DIRS = external.location();
 
 const HELP = `whatsmyagentdoing ${pkg.version}
-See what every Claude Code, Codex, Gemini CLI, Antigravity, Copilot CLI, OMP, Pi, Kimi Code, DSH, Grok Build, OpenCode, Hermes and OpenClaw agent is doing, live.
+See what every Claude Code, Codex, Gemini CLI, Antigravity, Copilot CLI, OMP, Pi, Kimi Code, DSH, Grok Build, Cline, OpenCode, Hermes and OpenClaw agent is doing, live.
 
 Usage: node bin/cli.js [options]   (or /myoffice as a skill)
 
@@ -53,7 +53,8 @@ Override with CLAUDE_CONFIG_DIR / CODEX_HOME / GEMINI_CLI_HOME / ANTIGRAVITY_HOM
   WMAD_OMP_SESSIONS_DIR (or --omp-dir); OMP also honors PI_CODING_AGENT_DIR.
   Pi: PI_CODING_AGENT_SESSION_DIR / PI_CODING_AGENT_DIR.
 OMP profiles under ~/.omp/profiles are discovered automatically.
-Other clients: KIMI_CODE_HOME / DSH_HOME / GROK_HOME.
+Other clients: KIMI_CODE_HOME / DSH_HOME / GROK_HOME /
+  CLINE_DIR / CLINE_DATA_DIR / CLINE_SESSION_DATA_DIR.
 OpenCode, Hermes and OpenClaw need Node.js 22.13+ for its built-in node:sqlite.
 Optional Magpie: WMAD_MAGPIE_URL=http://127.0.0.1:3430
 and WMAD_MAGPIE_KEY (web sign-in key, server-side only).

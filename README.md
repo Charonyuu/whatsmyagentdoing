@@ -4,7 +4,7 @@
 
 **Type `/myoffice` and see what every coding agent on your machine is doing — live, in a little office.**
 
-Who is thinking, who is running a tool, who is waiting for you, who just finished. Works with Claude Code, Codex, Gemini CLI, Antigravity CLI, Copilot CLI, OMP, Pi, Kimi Code, DeepSeek Harness, Grok Build, OpenCode, Hermes and OpenClaw. Nothing leaves your machine.
+Who is thinking, who is running a tool, who is waiting for you, who just finished. Works with Claude Code, Codex, Gemini CLI, Antigravity CLI, Copilot CLI, OMP, Pi, Kimi Code, DeepSeek Harness, Grok Build, Cline, OpenCode, Hermes and OpenClaw. Nothing leaves your machine.
 
 **Website:** https://charonyuu.github.io/whatsmyagentdoing/
 
@@ -81,6 +81,7 @@ Needs Node.js 18+ (22.13+ to include OpenCode, Hermes and OpenClaw). Nothing to 
 | Kimi Code | `~/.kimi-code/sessions/` | `kimi --session` |
 | DeepSeek Harness (DSH) | `~/.dsh/sessions/` | `dsh tui --resume` |
 | Grok Build | `~/.grok/sessions/` | `grok --resume` |
+| Cline (CLI, SDK) | `~/.cline/data/sessions/` | `cline --id` |
 | OpenCode | `~/.local/share/opencode/opencode.db` | `opencode --session` |
 | Hermes | `~/.hermes/state.db` (Windows: `%LOCALAPPDATA%\hermes`) | `hermes --resume` |
 | OpenClaw | `~/.openclaw/agents/*/agent/openclaw-agent.sqlite` | — |

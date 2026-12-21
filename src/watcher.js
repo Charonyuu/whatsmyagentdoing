@@ -12,7 +12,7 @@ const { StringDecoder } = require('string_decoder');
 const crypto = require('crypto');
 const { newSession, applyClaude, applyCodex, applyGemini, applyGeminiDocument, applyCopilot, applyOMP, applyAntigravity } = require('./parsers');
 const { Magpie } = require('./magpie');
-const { clientFiles, metadata, applyKimi, applyDsh, applyGrok, readDsh } = require('./clients');
+const { clientFiles, metadata, applyKimi, applyDsh, applyGrok, applyClineManifest, readDsh } = require('./clients');
 const external = require('./external');
 const { ompDirs, piDirs } = require('./omp');
 const hook = require('./hook');
@@ -48,6 +48,8 @@ const CLIENT_DIRS = {
   kimi: path.join(process.env.KIMI_CODE_HOME || path.join(home, '.kimi-code'), 'sessions'),
   dsh: path.join(process.env.DSH_HOME || path.join(home, '.dsh'), 'sessions'),
   grok: path.join(process.env.GROK_HOME || path.join(home, '.grok'), 'sessions'),
+  cline: process.env.CLINE_SESSION_DATA_DIR
+    || path.join(process.env.CLINE_DATA_DIR || path.join(process.env.CLINE_DIR || path.join(home, '.cline'), 'data'), 'sessions'),
 };
 
 function ls(dir) {
@@ -501,6 +503,18 @@ class Watcher extends EventEmitter {
     if (c.agent === 'gemini' && c.file.endsWith('.json')) {
       t.whole = true;
       try { applyGeminiDocument(session, JSON.parse(readRange(c.file, 0, st.size))); } catch {}
+      this.trackers.set(c.file, t);
+      return t;
+    }
+    if (c.agent === 'cline') {
+      t.whole = true;
+      let manifest;
+      // Not written atomically: on a half-written manifest keep the last state and retry next tick.
+      try { manifest = JSON.parse(readRange(c.file, 0, st.size)); } catch { return null; }
+      applyClineManifest(session, manifest, st.mtimeMs);
+      const meta = statSafe(c.metadata);
+      metadata(session, c.agent, c.metadata);
+      t.metaMtime = meta?.mtimeMs; t.metaSize = meta?.size;
       this.trackers.set(c.file, t);
       return t;
     }

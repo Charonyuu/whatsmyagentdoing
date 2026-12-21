@@ -19,12 +19,18 @@ function entries(dir) {
   try { return fs.readdirSync(dir, { withFileTypes: true }); } catch { return []; }
 }
 
-// All three clients store sessions one directory below a project directory.
+// These clients store sessions one directory below a project directory, except
+// Cline, which has no project level.
 function clientFiles(roots, since) {
   const out = [];
   for (const [agent, root] of Object.entries(roots)) {
     for (const project of entries(root).filter((e) => e.isDirectory())) {
       const dir = path.join(root, project.name);
+      if (agent === 'cline') {
+        // The manifest is rewritten when a turn starts, waits or ends; the messages file only after each reply.
+        out.push({ agent, id: project.name, file: path.join(dir, `${project.name}.json`), metadata: path.join(dir, `${project.name}.messages.json`) });
+        continue;
+      }
       for (const session of entries(dir).filter((e) => e.isDirectory())) {
         const base = path.join(dir, session.name);
         if (agent === 'kimi') {
@@ -69,6 +75,8 @@ function at(s, value) {
 
 function metadata(s, agent, file) {
   let d;
+  // shortcut: Cline's messages are re-parsed whole on every reply, so past 32 MB only the manifest is used.
+  if (agent === 'cline' && (fs.statSync(file, { throwIfNoEntry: false })?.size || 0) > 32 * 1024 * 1024) return;
   try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return; }
   if (agent === 'kimi') {
     s.cwd = d.cwd || d.workDir || s.cwd;
@@ -86,7 +94,7 @@ function metadata(s, agent, file) {
       s.subagent = true;
       s.parentId = d.parent_session_id || s.parentId;
     }
-  }
+  } else if (agent === 'cline') applyClineMessages(s, d);
 }
 
 function text(parts) {
@@ -255,6 +263,58 @@ function applyGrok(s, d) {
   }
 }
 
+// Cline rewrites two JSON files per session: a manifest with the turn's state,
+// and the messages, which name the tool that is running.
+function applyClineManifest(s, d, changedAt) {
+  s.cwd = d.cwd || d.workspace_root || s.cwd;
+  s.model = d.model || s.model;
+  s.title = clean(d.metadata?.title) || s.title;
+  s.prompt = clinePrompt(d.prompt);
+  at(s, d.started_at); at(s, changedAt);
+  s._clineStatus = d.status; s._clineAt = changedAt;
+  clineState(s, null);
+}
+
+function clinePrompt(value) {
+  // clean() drops long tagged blocks, and Cline wraps the whole prompt in one.
+  return clean(String(value || '').replace(/<mode_notice>[\s\S]*?<\/mode_notice>|<\/?user_(input|command)\b[^>]*>/g, ' '));
+}
+
+function applyClineMessages(s, d) {
+  let last = null, prompt = null;
+  for (const m of Array.isArray(d.messages) ? d.messages : []) {
+    const said = text(m.content);
+    // Cline's own notices and compaction summaries are user messages with a kind.
+    if (m.role === 'user' && said && !m.metadata?.kind) {
+      prompt = clinePrompt(said);
+      s.turnStartedAt = at(s, m.ts);
+    }
+    if (m.role === 'assistant' && said) s.reply = clean(said);
+    last = m;
+  }
+  s.prompt = prompt || s.prompt;
+  at(s, d.updated_at);
+  clineState(s, last);
+}
+
+function clineState(s, last) {
+  const call = last?.role === 'assistant' && Array.isArray(last.content)
+    ? last.content.filter((b) => b.type === 'tool_use').pop() : null;
+  const name = clean(call?.name, 90);
+  switch (s._clineStatus) {
+    case 'running':
+      // A new prompt reaches the messages file only with its first reply.
+      if (!name) s.turnStartedAt = s._clineAt;
+      if (name === 'ask_question') state(s, 'waiting', 'Question');
+      else state(s, name ? 'tool' : 'thinking', name);
+      return;
+    case 'pending': state(s, 'waiting', name || 'Approval'); return;
+    // Between turns: a finished one ends in a reply, an aborted or unused session does not.
+    case 'idle': state(s, last?.role === 'assistant' && !name ? 'done' : 'idle'); return;
+    default: end(s, s._clineStatus);
+  }
+}
+
 function tooLarge() {
   return Object.assign(new Error('DSH log exceeds replay limit'), { tooLarge: true });
 }
@@ -274,4 +334,4 @@ function readDsh(file) {
   }
 }
 
-module.exports = { clientFiles, metadata, applyKimi, applyDsh, applyGrok, readDsh };
+module.exports = { clientFiles, metadata, applyKimi, applyDsh, applyGrok, applyClineManifest, readDsh };

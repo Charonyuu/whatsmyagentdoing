@@ -12,6 +12,7 @@ No hooks, no config, no API keys. Every supported agent already writes its messa
 - Kimi Code: `~/.kimi-code/sessions/<project>/<session>/agents/<agent>/wire.jsonl`, with names and folders from `state.json`
 - DSH: `~/.dsh/sessions/<project>/<session>/session[.vN].jsonl[.zstd]`; only the latest format in a session folder is read
 - Grok Build: `~/.grok/sessions/<project>/<session>/updates.jsonl`, with metadata from `summary.json`
+- Cline: `~/.cline/data/sessions/<session>/<session>.json` (state, folder, title) and `<session>.messages.json`. Override with `CLINE_SESSION_DATA_DIR`, `CLINE_DATA_DIR` or `CLINE_DIR`; Resume uses `cline --id`. The old VS Code extension layout (`saoudrizwan.claude-dev/tasks`) isn't read.
 - OMP: `~/.omp/agent/sessions/<project>/*.jsonl`, plus named profiles. Override with `WMAD_OMP_SESSIONS_DIR` or `--omp-dir`. Details: [OMP](omp.md).
 - Pi: `~/.pi/agent/sessions/<project>/*.jsonl`. Override with `PI_CODING_AGENT_SESSION_DIR` or `PI_CODING_AGENT_DIR`; Resume uses `pi --session`.
 - OpenCode: `~/.local/share/opencode/opencode.db`, sessions and messages from its `session` / `message` / `part` tables. Override with `OPENCODE_DB`.
@@ -60,6 +61,7 @@ are reported rather than truncated into a misleading status.
 
 ## Agent-specific limits
 
+- Cline writes its messages after each reply, so a tool shows as Running until the next reply lands, and a follow-up prompt appears with its first reply. Its subagents keep their state only in Cline's own database, so they aren't shown.
 - Logs are written per finished block, not per token, so "Writing reply" means a reply block has landed and the turn isn't over — not a live keystroke stream.
 - Claude Code doesn't log permission prompts, so a tool waiting on your approval shows as "Running" until you answer (Codex and Gemini CLI do log it, so those show "Waiting for you"). Run `node bin/cli.js --install-hook` once to add an optional Notification hook to your Claude Code settings: on a permission or question prompt it writes a small marker to `~/.whatsmyagentdoing/waiting`, and the session shows "Waiting for you" until its log moves on. New Claude Code sessions pick it up; `--uninstall-hook` removes it. If you switch Node versions, run `--install-hook` again.
 - Gemini CLI writes its thoughts together with the reply, so between your prompt and its first tool call or reply it simply shows "Thinking".
