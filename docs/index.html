@@ -430,11 +430,11 @@
     <div class="grid reveal">
       <div class="card"><div class="ic"><svg class="ic-svg" aria-hidden="true"><use href="#i-office"/></svg></div><h3 data-i="f1">A live office</h3><p data-i="f1d">A hand-drawn 2D canvas or a 3D office with real-time light and shadows. Working agents sit at desks; finished ones grab coffee, nap or play ping-pong.</p></div>
       <div class="card"><div class="ic"><svg class="ic-svg" aria-hidden="true"><use href="#i-bell"/></svg></div><h3 data-i="f2">Needs you, first</h3><p data-i="f2d">Sessions sort into Needs you → Working → Finished, with browser notifications and an optional chime.</p></div>
-      <div class="card new"><div class="ic"><svg class="ic-svg" aria-hidden="true"><use href="#i-approve"/></svg></div><h3 data-i="f3">Approval prompts</h3><p data-i="f3d">An optional Claude Code hook shows permission prompts as “Waiting for you” instead of “Running”. <code>--install-hook</code></p></div>
+      <div class="card new"><div class="ic"><svg class="ic-svg" aria-hidden="true"><use href="#i-approve"/></svg></div><h3 data-i="f3">Approval prompts</h3><p data-i="f3d">Turn on an optional hook and allow, deny or answer Claude Code and Codex right from the office. <code>--install-hook</code></p></div>
       <div class="card new"><div class="ic"><svg class="ic-svg" aria-hidden="true"><use href="#i-chart"/></svg></div><h3 data-i="f4">Today at a glance</h3><p data-i="f4d">Turns, tokens and your busiest projects today, plus a context-window bar on every card.</p></div>
       <div class="card new"><div class="ic"><svg class="ic-svg" aria-hidden="true"><use href="#i-alert"/></svg></div><h3 data-i="f5">Stuck detection</h3><p data-i="f5d">A tool or a thought that goes silent for too long gets flagged before you waste an hour waiting on it.</p></div>
       <div class="card"><div class="ic"><svg class="ic-svg" aria-hidden="true"><use href="#i-pip"/></svg></div><h3 data-i="f6">Pop it out</h3><p data-i="f6d">An always-on-top picture-in-picture window of the office or the list, synced with the main tab.</p></div>
-      <div class="card"><div class="ic"><svg class="ic-svg" aria-hidden="true"><use href="#i-lock"/></svg></div><h3 data-i="f7">Private by design</h3><p data-i="f7d">Read-only, bound to 127.0.0.1, nothing leaves your machine. <code>--private</code> hides prompts for screen sharing.</p></div>
+      <div class="card"><div class="ic"><svg class="ic-svg" aria-hidden="true"><use href="#i-lock"/></svg></div><h3 data-i="f7">Private by design</h3><p data-i="f7d">By default it only reads, stays on 127.0.0.1, and nothing leaves your machine. <code>--private</code> hides prompts for screen sharing.</p></div>
       <div class="card"><div class="ic"><svg class="ic-svg" aria-hidden="true"><use href="#i-globe"/></svg></div><h3 data-i="f8">Speaks your language</h3><p data-i="f8d">Nine languages, picked from the language you write your prompts in.</p></div>
     </div>
   </section>
@@ -497,7 +497,7 @@
       <div class="step"><h3 data-i="h2t">Turn events into states</h3><p data-i="h2d">The latest event becomes Thinking, Running, Waiting or Done. Large logs read only their head and tail.</p></div>
       <div class="step"><h3 data-i="h3t">Stream to your browser</h3><p data-i="h3d">A tiny local server pushes snapshots over Server-Sent Events to the page. That's the whole stack.</p></div>
     </div>
-    <div class="privacy reveal"><span class="priv-ic"><svg class="ic-svg" aria-hidden="true"><use href="#i-shield"/></svg></span><p data-i="privacy"><strong>Nothing leaves your machine.</strong> The server binds to 127.0.0.1 and rejects requests not addressed to localhost. The only network call is an optional version check, which you can turn off with <code>WMAD_NO_UPDATE_CHECK=1</code>.</p></div>
+    <div class="privacy reveal"><span class="priv-ic"><svg class="ic-svg" aria-hidden="true"><use href="#i-shield"/></svg></span><p data-i="privacy"><strong>Nothing leaves your machine.</strong> The server binds to 127.0.0.1 and rejects requests not addressed to localhost. The only network call is an optional version check, which you can turn off with <code>WMAD_NO_UPDATE_CHECK=1</code>. Phone access and phone alerts stay off until you turn them on.</p></div>
   </section>
 
   <section class="wrap" id="faq">
@@ -506,8 +506,8 @@
       <h2 data-i="faqH">Questions</h2>
     </div>
     <div class="faq reveal">
-      <details class="q"><summary data-i="q1">Does it slow my agents down or change anything?</summary><p data-i="a1">No. It only reads log files. The optional approval hook writes one tiny marker file per permission prompt into <code>~/.whatsmyagentdoing</code> and nothing else.</p></details>
-      <details class="q"><summary data-i="q2">Why does Claude Code show “Running” while it waits for my approval?</summary><p data-i="a2">Claude Code doesn't log permission prompts. Run <code>node bin/cli.js --install-hook</code> once to add an optional Notification hook, and they'll show as “Waiting for you”. <code>--uninstall-hook</code> removes it.</p></details>
+      <details class="q"><summary data-i="q1">Does it slow my agents down or change anything?</summary><p data-i="a1">No. By default it only reads log files. If you turn on answering from the office, a hook in Claude Code and Codex keeps each request in <code>~/.whatsmyagentdoing</code> until it's answered. Codex then waits up to a minute for you while the office is open.</p></details>
+      <details class="q"><summary data-i="q2">Why does Claude Code show “Running” while it waits for my approval?</summary><p data-i="a2">Claude Code doesn't log permission prompts. Run <code>node bin/cli.js --install-hook</code> once to add an optional hook; they'll show as “Waiting for you” and you can answer them there. <code>--uninstall-hook</code> removes it.</p></details>
       <details class="q"><summary data-i="q3">How do I update?</summary><p data-i="a3">The page tells you when a new version is out. Click Update, run <code>/myoffice update</code>, or <code>git pull</code> in the skill folder.</p></details>
       <details class="q"><summary data-i="q4">Can I share my screen with it open?</summary><p data-i="a4">Yes. Start it with <code>--private</code> to hide prompts, replies and titles and show status only.</p></details>
       <details class="q"><summary data-i="q5">My agent isn't listed. Can it be supported?</summary><p data-i="a5">If it writes session logs to disk, probably. Open an issue with the log location and a short sample with the content removed.</p></details>
@@ -560,11 +560,11 @@ const ZH = {
   featEyebrow: '功能', featH: '會讓你一直開著的儀表板。',
   f1: '即時辦公室', f1d: '手繪風 2D，或有即時光影的 3D 辦公室。工作中的 agent 坐在桌前；做完的去喝咖啡、睡午覺、打桌球。',
   f2: '先處理需要你的', f2d: 'Session 依「需要你 → 工作中 → 已完成」分組，可開瀏覽器通知和提示音。',
-  f3: '批准提示', f3d: '可選的 Claude Code hook，讓權限提示顯示成「等你回應」而不是「執行中」。<code>--install-hook</code>',
+  f3: '批准提示', f3d: '打開可選的 hook，就能直接在辦公室允許、拒絕或回答 Claude Code 和 Codex。<code>--install-hook</code>',
   f4: '今日總結', f4d: '今天的輪數、token 和最忙的專案，每張卡片也有 context 用量條。',
   f5: '卡住偵測', f5d: '工具或思考太久沒動靜就標出來，不用白等一小時。',
   f6: '子母畫面', f6d: '永遠置頂的小視窗，可放辦公室或列表，跟主分頁同步。',
-  f7: '隱私優先', f7d: '只讀不寫、只綁 127.0.0.1，資料不會離開你的電腦。<code>--private</code> 可在分享螢幕時隱藏 prompt。',
+  f7: '隱私優先', f7d: '預設只讀不寫、只綁 127.0.0.1，資料不會離開你的電腦。<code>--private</code> 可在分享螢幕時隱藏 prompt。',
   f8: '說你的語言', f8d: '支援九種語言，會依你寫 prompt 的語言自動選擇。',
   listEyebrow: '列表模式', listH: '比較喜歡卡片？', listLead: '切到列表：依需要你的程度分組，附上即時計時器和 agent 最新的 prompt 與回覆。',
   l1: '每個 session 都能一鍵複製接續指令', l2: '可依 agent 篩選，切換顯示子 agent 和閒置的 session', l3: '分頁標題會顯示工作中的數量，在別的分頁也看得到',
@@ -576,10 +576,10 @@ const ZH = {
   h1t: '跟著讀 log', h1d: '<code>~/.claude</code>、<code>~/.codex</code>、<code>~/.gemini</code> 等目錄下的 session log 會被逐步讀取，從不寫入。',
   h2t: '把事件變成狀態', h2d: '最新的事件會變成思考中、執行中、等你或已完成。很大的 log 只讀開頭和結尾。',
   h3t: '串流到瀏覽器', h3d: '一個很小的本機伺服器透過 Server-Sent Events 把狀態推到頁面，整個架構就這樣。',
-  privacy: '<strong>資料不會離開你的電腦。</strong>伺服器只綁 127.0.0.1，不是送給 localhost 的請求一律拒絕。唯一的網路請求是可選的版本檢查，設定 <code>WMAD_NO_UPDATE_CHECK=1</code> 就能關掉。',
+  privacy: '<strong>資料不會離開你的電腦。</strong>伺服器只綁 127.0.0.1，不是送給 localhost 的請求一律拒絕。唯一的網路請求是可選的版本檢查，設定 <code>WMAD_NO_UPDATE_CHECK=1</code> 就能關掉。手機連線和手機提醒預設關閉，要你自己打開。',
   faqH: '常見問題',
-  q1: '會拖慢 agent 或改到什麼東西嗎？', a1: '不會。它只讀 log。可選的批准 hook 每次權限提示只會在 <code>~/.whatsmyagentdoing</code> 寫一個很小的標記檔，其他什麼都不動。',
-  q2: '為什麼 Claude Code 在等我批准時顯示「執行中」？', a2: 'Claude Code 不會把權限提示寫進 log。執行一次 <code>node bin/cli.js --install-hook</code> 加上可選的 Notification hook，就會顯示「等你回應」。<code>--uninstall-hook</code> 可以移除。',
+  q1: '會拖慢 agent 或改到什麼東西嗎？', a1: '不會，預設只讀 log。如果你打開「在這裡回答 agent」，會在 Claude Code 和 Codex 加一個 hook，每個請求在回答前會暫存在 <code>~/.whatsmyagentdoing</code>；辦公室開著時，Codex 最多等你一分鐘。',
+  q2: '為什麼 Claude Code 在等我批准時顯示「執行中」？', a2: 'Claude Code 不會把權限提示寫進 log。執行一次 <code>node bin/cli.js --install-hook</code> 加上可選的 hook，就會顯示「等你回應」，也能直接在那裡回答。<code>--uninstall-hook</code> 可以移除。',
   q3: '要怎麼更新？', a3: '有新版時頁面會提醒你。按「更新」、執行 <code>/myoffice update</code>，或在 skill 資料夾裡 <code>git pull</code>。',
   q4: '開著它可以分享螢幕嗎？', a4: '可以。用 <code>--private</code> 啟動就會隱藏 prompt、回覆和標題，只顯示狀態。',
   q5: '我的 agent 不在清單上，可以支援嗎？', a5: '只要它會把 session log 寫到硬碟，大概都可以。開個 issue 附上 log 位置和去掉內容的簡短範例。',

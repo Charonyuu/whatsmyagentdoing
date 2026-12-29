@@ -10,12 +10,13 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { StringDecoder } = require('string_decoder');
 const crypto = require('crypto');
-const { newSession, applyClaude, applyCodex, applyGemini, applyGeminiDocument, applyCopilot, applyOMP, applyAntigravity } = require('./parsers');
+const { newSession, applyClaude, applyCodex, applyGemini, applyGeminiDocument, applyCopilot, applyOMP, applyAntigravity, describeClaudeTool } = require('./parsers');
 const { Magpie } = require('./magpie');
 const { clientFiles, metadata, applyKimi, applyDsh, applyGrok, applyClineManifest, readDsh } = require('./clients');
 const external = require('./external');
 const { ompDirs, piDirs } = require('./omp');
 const hook = require('./hook');
+const approvals = require('./approvals');
 const { transcript } = require('./transcript');
 
 const HEAD_BYTES = 128 * 1024;
@@ -261,6 +262,8 @@ class Watcher extends EventEmitter {
     });
     this.ompDir = ompDir;
     this.ompParentIds = new Map(); // parent log -> { mtime, size, id }
+    this.requests = new Map(); // `agent:session ID` -> requests waiting for an answer, from the hook
+    this.requestIds = '';
     this.waiting = new Map(); // Claude session ID -> { at, message } from the optional hook
     this.antigravityWorkspaces = new Map();
     this.antigravityHistoryMtime = 0;
@@ -608,12 +611,21 @@ class Watcher extends EventEmitter {
     return id;
   }
 
-  // Markers written by `cli.js --hook`; returns true when they changed.
+  // Markers and open requests written by `cli.js --hook`; returns true when they changed.
   loadWaiting(since) {
     const next = hook.markers(since);
     const key = (m) => [...m].map(([id, w]) => `${id}:${w.at}`).sort().join();
-    const changed = key(next) !== key(this.waiting);
+    const asked = approvals.pending();
+    const ids = asked.map((r) => r.id).join();
+    const changed = key(next) !== key(this.waiting) || ids !== this.requestIds;
     this.waiting = next;
+    this.requestIds = ids;
+    this.requests = new Map();
+    for (const r of asked) {
+      const k = `${r.agent}:${r.sessionId}`;
+      if (!this.requests.has(k)) this.requests.set(k, []);
+      this.requests.get(k).push(r);
+    }
     return changed;
   }
 
@@ -659,6 +671,13 @@ class Watcher extends EventEmitter {
         // Cached by mtime, so a renamed conversation picks up its new title.
         const t = this.antigravityTitle(s.id);
         if (t) s.title = t;
+      }
+      // A request you can answer from the office; it's there exactly as long as the hook waits.
+      const asks = this.requests.get(`${s.agent}:${s.id}`);
+      if (asks) {
+        out.push({ ...s, status: 'waiting', activity: s.agent === 'codex' ? 'Needs your approval' : describeClaudeTool(asks[0].tool, asks[0].input),
+          requests: asks, lastEventAt: Math.max(s.lastEventAt || 0, asks[0].at) });
+        continue;
       }
       // A permission prompt from the optional Claude Code hook, until the log moves on.
       const wait = s.agent === 'claude' && !s.subagent && this.waiting.get(s.id);

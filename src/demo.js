@@ -5,6 +5,7 @@
 
 const { EventEmitter } = require('events');
 const { dayKey } = require('./parsers');
+const { answer } = require('./approvals');
 
 const TEAM = [
   ['claude', 'api-server', 'Add rate limiting to /v1/orders'],
@@ -19,6 +20,7 @@ const TEAM = [
   ['gemini', 'infra', 'Bump the Postgres instance size'],
   ['grok', 'cost-report', 'Find idle cloud spend'],
   ['antigravity', 'design-system', 'Tidy up the button tokens'],
+  ['codex', 'api-server', 'Speed up the orders query'],
 ];
 
 const TOOLS = {
@@ -31,6 +33,13 @@ const TOOLS = {
   dsh: ['Shell: python eval.py', 'Read metrics.json', 'Edit config.yaml', 'Shell: pytest -q'],
   grok: ['Read billing.csv', 'Shell: aws ce get-cost-and-usage', 'Edit report.md', 'Search “idle instances”'],
   antigravity: ['Bash: npm run lint', 'read_file tokens.css', 'edit_file button.tsx', 'grep_search --color'],
+};
+
+// What two of them ask for at the start, to try answering from the page.
+const ASKS = {
+  0: { tool: 'Bash', input: { command: 'npm install express-rate-limit && npm test', description: 'Install the rate limiter and run the tests' } },
+  3: { tool: 'AskUserQuestion', input: { questions: [{ question: 'Where should the crash reports go?', header: 'Reports', multiSelect: false, options: [
+    { label: 'Sentry', description: 'Already used by the web app' }, { label: 'Log file only', description: 'Nothing leaves the phone' }] }] } },
 };
 
 const REPLIES = [
@@ -81,7 +90,14 @@ class DemoWatcher extends EventEmitter {
       daily: { day: dayKey(now), turns: 3 + ((i * 5) % 11), tokens: 40_000 + ((i * 73_919) % 410_000) },
       context: 30_000 + ((i * 41_017) % 165_000),
       contextWindow: agent === 'codex' ? 400_000 : 200_000,
+      files: new Map([[`/home/dev/${project}/README.md`, now - 700_000]]),
     }));
+    for (const [i, ask] of Object.entries(ASKS)) {
+      const s = this.list[i];
+      Object.assign(s, { status: 'waiting', turnStartedAt: now - 90_000, activity: ask.tool === 'Bash' ? `Bash: ${ask.input.description}` : ask.tool,
+        requests: [{ id: `demo${i}`, agent: s.agent, at: now - 20_000 + Number(i), ...ask }] });
+      s.files.set(`${s.cwd}/src/orders.ts`, now - 60_000);
+    }
   }
 
   start() {
@@ -97,6 +113,7 @@ class DemoWatcher extends EventEmitter {
     const total = SCRIPT.reduce((a, [, d]) => a + d, 0);
     let changed = false;
     for (const s of this.list) {
+      if (s.requests) continue; // waits until you answer
       const cycle = Math.floor((t + s.offset) / total);
       let k = (t + s.offset) % total;
       let step = 0;
@@ -118,13 +135,26 @@ class DemoWatcher extends EventEmitter {
       // A made-up conversation for the side panel.
       const say = (role, text) => { s.history.push({ role, text, at: now }); if (s.history.length > 30) s.history.shift(); };
       if (step === 0) say('user', s.prompt);
-      if (status === 'tool') say('tool', s.activity);
+      if (status === 'tool') {
+        say('tool', s.activity);
+        s.files.set(`${s.cwd}/src/orders.ts`, now);
+      }
       if (status === 'done') say('assistant', s.reply);
     }
     if (changed) this.emit('change');
   }
 
   sessions() { return this.list; }
+
+  decide(body) {
+    const s = this.list.find((x) => x.requests?.[0].id === body?.id);
+    const a = answer(body, s?.requests);
+    if (a.decision === 'skip') return;
+    s.history.push({ role: 'user', text: a.answers ? Object.values(a.answers).join(', ') : a.note || (a.decision === 'allow' ? 'Allowed' : 'Denied'), at: Date.now() });
+    delete s.requests;
+    this.tick();
+    this.emit('change');
+  }
 
   transcript(key) {
     const s = this.list.find((x) => `${x.agent}:${x.id}` === key);

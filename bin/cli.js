@@ -8,6 +8,8 @@ const { DemoWatcher } = require('../src/demo');
 const scenes = require('../src/scenes');
 const updater = require('../src/update');
 const hook = require('../src/hook');
+const access = require('../src/access');
+const approvals = require('../src/approvals');
 const { createServer, snapshot } = require('../src/server');
 const external = require('../src/external');
 const report = require('../src/report');
@@ -34,8 +36,8 @@ Options:
   --scenes          List 3D scenes (installed and downloadable)
   --scene <id>      Download a scene if needed and open the office in it
   --remove-scene <id>  Delete a downloaded scene
-  --install-hook    Optional: add a Claude Code hook so permission prompts show "Waiting for you"
-  --uninstall-hook  Remove that hook again
+  --install-hook    Optional: add a hook to Claude Code and Codex so you can answer them from the office
+  --uninstall-hook  Remove it again
   -h, --help        Show this help
 
 Reads (never writes):
@@ -89,7 +91,7 @@ function parseArgs(argv) {
     else if (a === '--scene') o.scene = argv[++i];
     else if (a.startsWith('--scene=')) o.scene = a.slice(8);
     else if (a === '--remove-scene') o.removeScene = argv[++i];
-    else if (a === '--hook') o.hook = true;
+    else if (a === '--hook') o.hook = argv[i + 1] === 'codex' ? argv[++i] : 'claude';
     else if (a === '--install-hook') o.installHook = true;
     else if (a === '--uninstall-hook') o.uninstallHook = true;
     else { console.error(`Unknown option: ${a}\n\n${HELP}`); process.exit(1); }
@@ -99,10 +101,17 @@ function parseArgs(argv) {
   return o;
 }
 
+// The URL may end in #t=<one-time code>, which lets that browser answer agents. Browsers never send
+// or log the part after #.
+function openOffice(url, port) {
+  try { url += `#t=${access.newTicket(port)}`; } catch (e) { console.error(`This page can only watch: ${e.message}`); }
+  openBrowser(url);
+}
+
 function openBrowser(url) {
   const [cmd, args] =
     process.platform === 'darwin' ? ['open', [url]]
-    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
+    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url.replace(/&/g, '^&')]]
     : ['xdg-open', [url]];
   try {
     spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
@@ -144,20 +153,33 @@ async function main() {
   const o = parseArgs(process.argv.slice(2));
 
   if (o.hook) {
-    // Run by Claude Code on every Notification. Never fail or print: it must not disturb the session.
+    // Run by Claude Code on every Notification, and by Claude Code or Codex when it asks for permission.
+    // Never fail, and print only a decision: anything else must not disturb the session.
     let input = '';
     process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (c) => { if (input.length < 65536) input += c; });
-    process.stdin.on('end', () => { try { hook.record(input); } catch {} });
+    process.stdin.on('data', (c) => { if (input.length < 16 * 1024 * 1024) input += c; });
+    process.stdin.on('end', async () => {
+      try {
+        const d = JSON.parse(input);
+        if (d?.hook_event_name === 'PermissionRequest') process.stdout.write(await approvals.ask(d, { agent: o.hook }));
+        else hook.record(input);
+      } catch {}
+    });
     return;
   }
 
   if (o.installHook || o.uninstallHook) {
     try {
-      if (o.installHook) console.log(`Installed the approval hook in ${hook.install()}. New and restarted Claude Code sessions will show "Waiting for you" on permission prompts.`);
-      else console.log(hook.uninstall() ? `Removed the approval hook from ${hook.SETTINGS()}.` : 'The approval hook is not installed.');
+      if (o.installHook) {
+        console.log(`Installed the hook in ${hook.install()}. New and restarted Claude Code sessions can be answered from the office.`);
+        const codex = hook.installCodex();
+        if (codex) console.log(`Installed it in ${codex} too. Codex runs it once you trust it: type /hooks in Codex.`);
+      } else {
+        const removed = [hook.uninstall() && hook.SETTINGS(), hook.uninstallCodex() && hook.CODEX_HOOKS()].filter(Boolean);
+        console.log(removed.length ? `Removed the hook from ${removed.join(' and ')}.` : 'The hook is not installed.');
+      }
     } catch (e) {
-      console.error(`Could not update ${hook.SETTINGS()}: ${e.message}`);
+      console.error(`Could not update the hook: ${e.message}`);
       process.exitCode = 1;
     }
     return;
@@ -249,7 +271,7 @@ async function main() {
     const url = `http://localhost:${o.port}${query}`;
     console.log(`Already running at ${url}`);
     await printUpdateHint();
-    if (o.open) openBrowser(url);
+    if (o.open) openOffice(url, o.port);
     return;
   }
 
@@ -265,7 +287,7 @@ async function main() {
       watcher.stop();
       server.close(() => {
         const args = process.argv.slice(2).filter((a) => a !== '--no-open' && !a.startsWith('--scene'));
-        spawn(process.execPath, [__filename, ...args, '--no-open'], { detached: true, stdio: 'ignore' }).unref();
+        spawn(process.execPath, [__filename, ...args, '--no-open'], { detached: true, stdio: 'ignore', env: { ...process.env, WMAD_RUN: access.RUN } }).unref();
         process.exit(0);
       });
       server.closeAllConnections && server.closeAllConnections();
@@ -284,7 +306,7 @@ async function main() {
       const what = o.demo ? 'demo team' : `${n} session${n === 1 ? '' : 's'} in the last ${o.hours}h`;
       console.log(`whatsmyagentdoing v${updater.localVersion()} → ${url}  (${what}, Ctrl+C to stop)`);
       printUpdateHint();
-      if (o.open) openBrowser(openUrl);
+      if (o.open) openOffice(openUrl, port);
     });
   };
   listen(o.port, 10);

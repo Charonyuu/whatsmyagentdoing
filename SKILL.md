@@ -58,12 +58,14 @@ Options the user may ask for:
   the user asks in chat what their other agents are doing: run
   `node "<base directory>/bin/cli.js" --json --hours 2` and summarize by status.
 
-If the user wants Claude Code permission prompts to show as "Waiting for you"
-(Claude Code doesn't log them), offer `node "<base directory>/bin/cli.js" --install-hook`.
-It adds one Notification hook to their Claude Code settings; `--uninstall-hook` removes it.
-Ask before running it, since it changes their settings.
+If the user wants to see or answer permission prompts from the office, or on
+their phone, point them to **Settings** in the page: "Answer agents from here", "Use on
+your phone" (needs Tailscale) and "Phone alerts". The first is also
+`node "<base directory>/bin/cli.js" --install-hook`, which adds hooks to their
+Claude Code and Codex settings; `--uninstall-hook` removes them. Ask before
+running it, since it changes their settings. Never answer a request for the user.
 
 Everything is read locally from the agents' own session folders (`~/.claude/projects`,
 `~/.codex/sessions`, `~/.gemini/tmp`, `~/.gemini/antigravity-cli`, `~/.copilot/session-state`, `~/.omp`, `~/.pi`, `~/.kimi-code`,
 `~/.dsh`, `~/.grok`, `~/.cline`) and databases (`~/.local/share/opencode/opencode.db`, `%LOCALAPPDATA%\hermes\state.db`, `~/.openclaw/agents`);
-the server listens on 127.0.0.1 only and sends nothing anywhere.
+by default the server listens on 127.0.0.1 only and sends nothing anywhere.

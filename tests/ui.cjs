@@ -432,6 +432,26 @@ async function drawnLogos(target) {
   }
   check('settings close with Escape/outside click, restore focus, and fit narrow and wide screens in both themes');
   }
+  if (!clientsOnly) {
+   const phone=await (await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true})).newPage();
+   phone.on('pageerror',e=>errors.push(e.message));
+   await phone.goto(base+'/?quality=mid');
+   await phone.waitForSelector('#asks .ask');
+   assert.equal(await phone.locator('#asks [data-do]').count(),0,'without the one-time code the page can only watch');
+   await phone.goto('about:blank');
+   await phone.goto(base+'/#t='+require('../src/access').newTicket(server.address().port));
+   await phone.waitForSelector('#asks [data-do=allow]');
+   assert.equal(await phone.evaluate(()=>location.hash),'');
+   const [room,list]=[await phone.locator('#officeWrap').boundingBox(),await phone.locator('#side').boundingBox()];
+   assert.ok(list.y>=room.y+room.height-1 && list.height>300 && list.width===390,'the list sits below the office');
+   assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && officeWrap.scrollLeft>0),true);
+   const cards=await phone.locator('#asks .ask').count();
+   await phone.waitForTimeout(800); // a card that just appeared ignores clicks
+   await phone.locator('#asks [data-do=deny]').first().click();
+   await phone.waitForFunction(n=>document.querySelectorAll('#asks .ask').length===n-1,cards);
+   await screenshot(phone,'phone');
+   check('a page opened with a one-time code answers a request; on a phone the list sits below the office');
+  }
   assert.deepEqual(errors,[]);check('no uncaught browser errors');
   console.log('TOTAL',checks.length);
  } finally {

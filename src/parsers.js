@@ -132,6 +132,28 @@ function set(s, status, activity) {
   if (status !== 'error') s.error = null;
 }
 
+// Files a session changed: absolute path -> time of the latest change. Feeds
+// the same-file warning and the "while you were away" summary.
+const FILES_MAX = 1000;
+const WRITES = /^(edit|write|multiedit|notebookedit|replace|create|str_replace|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content)$/i;
+
+function changed(s, file, ts) {
+  if (typeof file !== 'string' || !file || !ts) return;
+  if (!path.isAbsolute(file)) {
+    if (!s.cwd) return;
+    file = path.resolve(s.cwd, file);
+  }
+  s.files ||= new Map();
+  s.files.delete(file); // re-added last, so the oldest go first
+  s.files.set(file, ts);
+  if (s.files.size > FILES_MAX) s.files.delete(s.files.keys().next().value);
+}
+
+function writtenFile(name, args) {
+  if (!WRITES.test(name || '') || !args || typeof args !== 'object') return null;
+  return args.file_path || args.notebook_path || args.absolute_path || args.path || args.TargetFile || args.AbsolutePath || args.Path || null;
+}
+
 // ---------------------------------------------------------------- Claude Code
 
 function describeClaudeTool(name, input = {}) {
@@ -199,6 +221,11 @@ function applyClaude(s, d) {
       const c = d.message?.content;
       if (Array.isArray(c) && c.some((x) => x.type === 'tool_result')) {
         // Tool finished (or you answered its question); model reads the result.
+        for (const x of c) {
+          if (x.type !== 'tool_result' || !s._writes?.has(x.tool_use_id)) continue;
+          if (!x.is_error) changed(s, s._writes.get(x.tool_use_id), ts);
+          s._writes.delete(x.tool_use_id);
+        }
         set(s, 'thinking');
         return;
       }
@@ -239,6 +266,8 @@ function applyClaude(s, d) {
           s.reply = clean(b.text) || s.reply;
           set(s, m.stop_reason === 'end_turn' || m.stop_reason === 'stop_sequence' ? 'done' : 'typing', null);
         } else if (b.type === 'tool_use') {
+          const file = writtenFile(b.name, b.input);
+          if (file) (s._writes ||= new Map()).set(b.id, file); // counted once it succeeds
           set(s, WAITING_TOOLS.has(b.name) ? 'waiting' : 'tool', describeClaudeTool(b.name, b.input));
         }
       }
@@ -362,6 +391,7 @@ function applyCodex(s, d) {
               set(s, started ? 'tool' : 'thinking', `${it.server || 'mcp'} · ${it.tool || ''}`);
               return;
             case 'FileChange':
+              if (!started && it.status === 'completed') for (const f of Object.keys(it.changes || {})) changed(s, f, ts);
               set(s, started ? 'tool' : 'thinking', `Editing ${Object.keys(it.changes || {}).map((f) => path.basename(f)).join(', ')}`);
               return;
             case 'Extension':
@@ -495,6 +525,7 @@ function applyCopilot(s, d) {
     }
     case 'tool.execution_start': {
       const name = data.toolName || data.tool_name || 'tool';
+      changed(s, writtenFile(name, data.arguments || data.args), s.lastEventAt);
       set(s, 'tool', describeCopilotTool(name, data.arguments || data.args || {}));
       return;
     }
@@ -544,6 +575,7 @@ function applyGemini(s, d) {
     case 'gemini': {
       if (d.model) s.model = d.model;
       const calls = Array.isArray(d.toolCalls) ? d.toolCalls : [];
+      for (const c of calls) if (c.status === 'success') changed(s, writtenFile(c.name, c.args), Date.parse(c.timestamp || d.timestamp));
       const waiting = calls.find((c) => c.status === 'awaiting_approval');
       const pending = calls.filter((c) => GEMINI_PENDING.has(c.status));
       const text = clean(geminiText(d.content));
@@ -657,6 +689,7 @@ function applyOMP(s, d) {
     return;
   }
   if (m.role === 'toolResult') {
+    if (!m.isError) changed(s, pending.get(m.toolCallId)?.file, ts);
     pending.delete(m.toolCallId);
     ompToolStatus(s);
     if (m.isError && !pending.size) {
@@ -675,7 +708,7 @@ function applyOMP(s, d) {
     return;
   }
   for (const b of blocks) {
-    if (b.type === 'toolCall' && b.id && b.name) pending.set(b.id, { name: b.name, description: describeOMPTool(b.name, b.arguments) });
+    if (b.type === 'toolCall' && b.id && b.name) pending.set(b.id, { name: b.name, description: describeOMPTool(b.name, b.arguments), file: writtenFile(b.name, b.arguments) });
   }
   if (pending.size) ompToolStatus(s);
   else if (m.stopReason === 'stop' || m.stopReason === 'length') set(s, 'done', null);
@@ -758,6 +791,10 @@ function applyAntigravity(s, d) {
         return;
       }
       const calls = Array.isArray(d.tool_calls) ? d.tool_calls : [];
+      for (const c of calls) {
+        const file = writtenFile(c?.name, c?.args);
+        if (file) changed(s, unq(file), ts);
+      }
       const text = clean(d.content);
       if (text) s.reply = text;
       if (calls.length > 0) {

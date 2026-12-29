@@ -21,6 +21,11 @@ const scenes = require('./scenes');
 const updater = require('./update');
 const { ompResumeCommand } = require('./omp');
 const { dayKey } = require('./parsers');
+const access = require('./access');
+const approvals = require('./approvals');
+const hook = require('./hook');
+const phone = require('./phone');
+const { clashes } = require('./clash');
 
 function serveFile(res, root, rel) {
   const file = path.normalize(path.join(root, rel));
@@ -35,6 +40,24 @@ function serveFile(res, root, rel) {
   pipeline(fs.createReadStream(file), res, () => {});
 }
 const ACTIVE = new Set(['thinking', 'tool', 'typing']);
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+const isLoopback = (a) => /^(::ffff:)?127\./.test(a || '') || a === '::1';
+
+function json(res, status, body) {
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
+// A small JSON body, or null.
+function readBody(req) {
+  return new Promise((resolve) => {
+    let text = '';
+    req.setEncoding('utf8');
+    req.on('data', (c) => { text += c; if (text.length > 65536) { resolve(null); req.destroy(); } });
+    req.on('end', () => { try { const d = JSON.parse(text); resolve(d && typeof d === 'object' ? d : null); } catch { resolve(null); } });
+    req.on('error', () => resolve(null));
+  });
+}
 
 // Logs only record finished blocks, so a few states need a clock to resolve:
 // a reply with no follow-up is a finished turn, and an "active" session that
@@ -75,6 +98,8 @@ function view(s, now, { privacy }) {
     lastEventAt: s.lastEventAt || s.mtime,
     startedAt: s.startedAt,
   };
+  // --private hides what is being asked, so it can't be answered from the page either.
+  if (s.requests && !privacy) out.requests = s.requests.map(approvals.view);
   if (s.agent === 'omp' && s.source !== 'magpie') {
     out.ompProfile = s.ompProfile || null;
     // OMP subagents can't be resumed on their own.
@@ -118,13 +143,61 @@ function snapshot(watcher, opts) {
   const now = Date.now();
   const raw = watcher.sessions();
   const sessions = raw.map((s) => view(s, now, opts));
+  const shown = new Map(raw.map((s, i) => [s, sessions[i]]));
+  for (const [s, list] of clashes(raw, (x) => shown.get(x).status)) {
+    shown.get(s).clash = list.slice(0, 20).map(({ file, by }) => ({
+      file: opts.privacy ? null : (s.cwd && path.relative(s.cwd, file).startsWith('..') === false ? path.relative(s.cwd, file) : file),
+      by: [...new Set(by.map((x) => shown.get(x).key))],
+    }));
+  }
   sessions.sort((a, b) => (b.lastEventAt || 0) - (a.lastEventAt || 0));
   return { now, lang: opts.demo ? null : promptLanguage(raw), sessions, summary: summary(sessions, now) };
 }
 
-function createServer(watcher, opts, { onShutdown, onRestart } = {}) {
+// Files each main conversation (its subagents included) changed since a moment.
+function changedSince(sessions, since) {
+  const out = Object.create(null);
+  for (const s of sessions) {
+    for (const [file, at] of s.files || []) {
+      if (at < since) continue;
+      const key = `${s.agent}:${s.subagent && s.parentId ? s.parentId : s.id}`;
+      (out[key] ||= new Set()).add(s.cwd && !path.relative(s.cwd, file).startsWith('..') ? path.relative(s.cwd, file) : file);
+    }
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v].sort()]));
+}
+
+function createServer(watcher, opts, { onShutdown, onRestart, address = phone.tailscaleAddress } = {}) {
   const clients = new Set();
+  const codes = new access.Codes();
+  const pinger = new phone.Pinger();
+  let phoneServer = null; // { address, server } while phones may connect
+  let phoneError = '';
   let last = '';
+
+  const phoneUrl = () => (phoneServer?.server.listening ? `http://${phoneServer.address}:${server.address().port}` : null);
+  // Follows the setting and Tailscale coming and going.
+  const syncPhone = () => {
+    const want = !opts.demo && server.listening && access.config().phone ? address() : null;
+    if (phoneServer && phoneServer.address !== want) {
+      phoneServer.server.close();
+      phoneServer.server.closeAllConnections?.();
+      phoneServer = null;
+    }
+    if (!want || phoneServer) return;
+    const s = http.createServer(handle);
+    phoneServer = { address: want, server: s };
+    // Tried again every few seconds; say it once.
+    s.on('error', (e) => { if (e.message !== phoneError) console.error(`Phone access: ${phoneError = e.message}`); if (phoneServer?.server === s) phoneServer = null; });
+    s.listen(server.address().port, want);
+  };
+  const about = () => ({
+    hook: hook.installed(hook.SETTINGS(), 'PermissionRequest'),
+    codexHook: hook.installed(hook.CODEX_HOOKS(), 'PermissionRequest'),
+    phone: !!access.config().phone,
+    phoneUrl: phoneUrl(),
+    ntfy: access.config().ntfy || null,
+  });
 
   const push = (force) => {
     let body;
@@ -137,19 +210,73 @@ function createServer(watcher, opts, { onShutdown, onRestart } = {}) {
   };
   watcher.on('change', () => push(false));
   // Status can flip with no new log lines (see view()), so re-check on a clock.
-  setInterval(() => push(false), 5000).unref();
+  setInterval(() => {
+    push(false);
+    if (opts.demo) return;
+    syncPhone();
+    if (!opts.privacy && [...clients].some((c) => c.canAct)) { try { approvals.markOpen(); } catch {} }
+    const c = access.config();
+    if (c.ntfy) pinger.check(snapshot(watcher, opts).sessions, { topic: c.ntfy, url: phoneUrl() });
+  }, 5000).unref();
   setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 20000).unref();
 
-  const server = http.createServer((req, res) => {
+  function handle(req, res) {
     // Refuse anything not addressed to loopback (blocks DNS-rebinding pages
-    // from reading your prompts through this server).
+    // from reading your prompts through this server), or to the Tailscale
+    // address when it came in there.
+    const remote = !isLoopback(req.socket.localAddress);
     const host = String(req.headers.host || '').replace(/:\d+$/, '');
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) {
+    if (remote ? host !== phoneServer?.address : !LOOPBACK.has(host)) {
       res.writeHead(403).end();
       return;
     }
-    const url = new URL(req.url, 'http://localhost');
-    if (STATIC[url.pathname]) {
+    // No other site may put the page in a frame and trick you into a click.
+    res.setHeader('content-security-policy', "frame-ancestors 'self'");
+    let url;
+    try { url = new URL(req.url, 'http://localhost'); } catch { res.writeHead(400).end(); return; }
+    // EventSource can't send headers, so /events carries the token in its query.
+    const can = access.allowed(req.headers['x-wmad-token'] || (url.pathname === '/events' ? url.searchParams.get('token') : ''), remote);
+    const act = req.method === 'POST' ? req.headers['x-whatsmyagentdoing'] : null;
+    if (remote) {
+      // The page and its art are public; everything about your agents needs pairing first.
+      const open = STATIC[url.pathname] || /^\/(assets|scenes)\//.test(url.pathname) || ['/api/pair', '/api/me'].includes(url.pathname);
+      if (!open && !can) { json(res, 401, { ok: false }); return; }
+      // Installing, updating and stopping stay on this computer.
+      if (/^\/api\/(scenes\/install|shutdown|update|settings)$/.test(url.pathname)) { res.writeHead(403).end(); return; }
+    }
+    if (url.pathname === '/api/me') {
+      json(res, 200, { can, remote, demo: !!opts.demo, ...(can && !remote && !opts.demo ? about() : {}) });
+    } else if (url.pathname === '/api/pair' && act) {
+      readBody(req).then((b) => {
+        const token = codes.redeem(b?.code, remote, server.address().port);
+        json(res, token ? 200 : 403, { ok: !!token, token });
+      }).catch((e) => json(res, 500, { ok: false, error: e.message }));
+    } else if (url.pathname === '/api/decide' && act) {
+      if (!can || opts.privacy) { res.writeHead(403).end(); return; }
+      readBody(req).then((b) => {
+        try { watcher.decide ? watcher.decide(b) : approvals.decide(b); json(res, 200, { ok: true }); }
+        catch (e) { json(res, 409, { ok: false, error: e.message }); }
+      });
+    } else if (url.pathname === '/api/settings' && act) {
+      if (!can || opts.demo) { res.writeHead(403).end(); return; }
+      readBody(req).then((b) => {
+        const extra = {};
+        try {
+          if (b?.hook === true) { hook.install(); hook.installCodex(); }
+          if (b?.hook === false) { hook.uninstall(); hook.uninstallCodex(); }
+          if (typeof b?.phone === 'boolean') access.setConfig({ phone: b.phone });
+          if (typeof b?.ntfy === 'boolean') access.setConfig({ ntfy: b.ntfy ? phone.newTopic() : null });
+          if (b?.unpair === true) access.newEpoch();
+          if (b?.unpair === true || b?.phone === false) for (const c of clients) if (c.remote) c.end();
+          if (b?.pin === true) extra.pin = codes.newPin().code;
+        } catch (e) { json(res, 500, { ok: false, error: e.message }); return; }
+        syncPhone();
+        setTimeout(() => json(res, 200, { ok: true, ...about(), ...extra }), 50); // lets the phone listener come up
+      });
+    } else if (url.pathname === '/api/away') {
+      const since = Number(url.searchParams.get('since'));
+      json(res, 200, { files: opts.privacy || !Number.isFinite(since) ? {} : changedSince(watcher.sessions(), since) });
+    } else if (STATIC[url.pathname]) {
       const [file, type] = STATIC[url.pathname];
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
       pipeline(fs.createReadStream(path.join(PUBLIC, file)), res, () => {});
@@ -179,7 +306,7 @@ function createServer(watcher, opts, { onShutdown, onRestart } = {}) {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       res.end(JSON.stringify({
         installed: have.map(({ id, name, version, credits, icon }) => ({ id, name, version, credits, icon })),
-        available: cat.filter((x) => !ids.has(x.id)).map(({ id, name, version, size, credits, icon }) => ({ id, name, version, size, credits, icon: icon || '🗺️' })),
+        available: (remote ? [] : cat).filter((x) => !ids.has(x.id)).map(({ id, name, version, size, credits, icon }) => ({ id, name, version, size, credits, icon: icon || '🗺️' })),
       }));
     } else if (url.pathname === '/api/scenes/install' && req.method === 'POST') {
       // Same guard as shutdown: a custom header web pages can't send cross-site.
@@ -212,7 +339,8 @@ function createServer(watcher, opts, { onShutdown, onRestart } = {}) {
     } else if (url.pathname === '/api/version') {
       updater.checkLatest().finally(() => {
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-        res.end(JSON.stringify(updater.info()));
+        const info = updater.info();
+        res.end(JSON.stringify({ ...info, canUpdate: info.canUpdate && !remote })); // a phone can't install it
       });
     } else if (url.pathname === '/api/update' && req.method === 'POST') {
       // Same guard as shutdown: web pages can't send this header cross-site.
@@ -236,12 +364,18 @@ function createServer(watcher, opts, { onShutdown, onRestart } = {}) {
         connection: 'keep-alive',
       });
       res.write(`data: ${JSON.stringify(snapshot(watcher, opts))}\n\n`);
+      res.canAct = can;
+      res.remote = remote;
+      if (can && !opts.demo && !opts.privacy) { try { approvals.markOpen(); } catch {} }
       clients.add(res);
       req.on('close', () => clients.delete(res));
     } else {
       res.writeHead(404).end();
     }
-  });
+  }
+  const server = http.createServer(handle);
+  server.on('listening', syncPhone);
+  server.on('close', () => { phoneServer?.server.close(); phoneServer?.server.closeAllConnections?.(); phoneServer = null; });
   return server;
 }
 

@@ -4,7 +4,7 @@
 
 **Type `/myoffice` and see what every coding agent on your machine is doing — live, in a little office.**
 
-Who is thinking, who is running a tool, who is waiting for you, who just finished. Works with Claude Code, Codex, Gemini CLI, Antigravity CLI, Copilot CLI, OMP, Pi, Kimi Code, DeepSeek Harness, Grok Build, Cline, OpenCode, Hermes and OpenClaw. Nothing leaves your machine.
+Who is thinking, who is running a tool, who is waiting for you, who just finished. Works with Claude Code, Codex, Gemini CLI, Antigravity CLI, Copilot CLI, OMP, Pi, Kimi Code, DeepSeek Harness, Grok Build, Cline, OpenCode, Hermes and OpenClaw. Nothing leaves your machine unless you turn on phone alerts.
 
 **Website:** https://charonyuu.github.io/whatsmyagentdoing/
 
@@ -53,6 +53,14 @@ Needs Node.js 18+ (22.13+ to include OpenCode, Hermes and OpenClaw). Nothing to 
 
 **The side panel** groups sessions into **Needs you → Working → Finished**. Click one to see its model, folder, today's usage, how full its context window is, a copy button for the resume command, and its recent conversation (your messages, its replies and the tools it ran). Session titles also float above the agents in the office; turn them off in **Settings → Session titles**.
 
+**Answer from the office (optional).** Turn on **Settings → Answer agents from here** and a Claude Code or Codex permission prompt shows up as a card: the full command, **Allow**, **Deny**, and a line to say what to do instead. Claude Code's multiple-choice questions can be answered there too. [How it works](docs/agents.md#answering-from-the-office).
+
+**Same-file warning.** When two agents change the same file during a running turn, both get a warning with the file and the other agent's name. Works across tools: Claude Code, Codex, Gemini CLI, Copilot CLI, Antigravity CLI, OMP and Pi, whose logs say which files they change.
+
+**While you were away.** Come back after ten minutes or more and the panel lists who needs you, who finished, their last reply and the files they changed.
+
+**On your phone (optional).** **Settings → Use on your phone** opens the same office, with its answer cards, to your phone over [Tailscale](https://tailscale.com). Pair once with a six-digit code. **Phone alerts** sends a push through [ntfy](https://ntfy.sh) when an agent has waited 20 seconds. [Details](docs/agents.md#on-your-phone).
+
 **Alerts.** When an agent needs you, the page can send a browser notification and play a short chime (**Settings → Sound**). A tool that runs for more than 10 minutes, or thinking that goes silent for 8, is flagged as *No progress*, so a hung command doesn't cost you an hour.
 
 **Today.** Turns and tokens since local midnight, by agent and by project.
@@ -86,7 +94,7 @@ Needs Node.js 18+ (22.13+ to include OpenCode, Hermes and OpenClaw). Nothing to 
 | Hermes | `~/.hermes/state.db` (Windows: `%LOCALAPPDATA%\hermes`) | `hermes --resume` |
 | OpenClaw | `~/.openclaw/agents/*/agent/openclaw-agent.sqlite` | — |
 
-All of them are read-only. Paths, environment overrides and per-agent details: [How each agent is read](docs/agents.md). Sessions seen by a local Magpie gateway can be added too: [Magpie](docs/magpie.md). The Google Antigravity desktop app keeps its conversations in an undocumented binary store and isn't supported yet; its `agy` CLI is.
+Their logs are only ever read. Paths, environment overrides and per-agent details: [How each agent is read](docs/agents.md). Sessions seen by a local Magpie gateway can be added too: [Magpie](docs/magpie.md). The Google Antigravity desktop app keeps its conversations in an undocumented binary store and isn't supported yet; its `agy` CLI is.
 
 ## Options
 
@@ -104,8 +112,8 @@ All of them are read-only. Paths, environment overrides and per-agent details: [
 --update          git pull the latest version and restart (or say /myoffice update)
 --scenes          List 3D scenes, installed and downloadable
 --scene <id>      Download a scene if needed and open the office in it
---install-hook    Optional: add a Claude Code hook so permission prompts show "Waiting for you"
---uninstall-hook  Remove that hook again
+--install-hook    Optional: add Claude Code and Codex hooks, to see and answer permission prompts here
+--uninstall-hook  Remove those hooks again
 ```
 
 Running it again while it's up just reopens the tab.
@@ -127,12 +135,18 @@ Each project row shows active time, turns, tokens, sessions, agents and up to th
 
 ## Privacy
 
-Nothing leaves your machine. The server binds to `127.0.0.1` only and rejects requests that aren't addressed to localhost. It tails the agents' own log files read-only and pushes statuses to the page over Server-Sent Events. No runtime dependencies — read `src/` in five minutes. With `--private`, prompts, replies and titles never reach the page.
+Nothing leaves your machine by default. The server binds to `127.0.0.1` only and rejects requests that aren't addressed to localhost. It tails the agents' own log files read-only and pushes statuses to the page over Server-Sent Events. No runtime dependencies — read `src/` in five minutes. With `--private`, prompts, replies and titles never reach the page.
+
+Three things go further, each off until you turn it on in **Settings**:
+
+- **Answer agents from here** adds a hook to your Claude Code settings and `~/.codex/hooks.json`. Only a page opened by the command itself can answer; other pages and other sites can't.
+- **Use on your phone** also listens on this computer's Tailscale address, never on Wi-Fi or the internet. Everything there needs a paired phone. A paired phone can read what the page shows and answer requests, but can't change settings.
+- **Phone alerts** send one line, such as "Claude Code is waiting for you", to ntfy.sh under a random topic name, with the Tailscale address of your office as its link if phone access is on. Never the project, the command or the conversation.
 
 ## Limits
 
 - Logs are written per finished block, not per token, so "Writing reply" means a reply block has landed — not a live keystroke stream.
-- Claude Code doesn't log permission prompts, so a tool waiting on your approval shows as "Running" until you answer. `node bin/cli.js --install-hook` adds an optional hook that fixes this ([details](docs/agents.md#agent-specific-limits)).
+- Claude Code doesn't log permission prompts, so a tool waiting on your approval shows as "Running" until you answer. Turning on **Settings → Answer agents from here** (or `node bin/cli.js --install-hook`) fixes this ([details](docs/agents.md#answering-from-the-office)).
 - The log formats aren't public APIs. If an update changes them, statuses may degrade — please open an issue.
 
 ## Contributing

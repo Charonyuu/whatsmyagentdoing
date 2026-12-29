@@ -288,13 +288,75 @@
   }
   @media (max-width: 359px) { body.full #sceneName { display: none; } }
   @media (max-width: 760px) {
-    body.full .side { width: min(340px, 88vw); }
+    /* Phones: the office on top, larger than the screen so people are readable (swipe sideways),
+       and the list right under it, so what needs you is there without opening anything. */
+    body.full #officeWrap { flex: none; height: min(88vw, 44dvh); overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+    body.full #officeWrap .office { width: 150%; }
+    body.full #officeWrap .office:has(.office-gl) { width: 100%; } /* 3D zooms with two fingers */
+    body.full .side, body.full.side-closed .side { position: relative; top: auto; flex: 1; min-height: 0; width: 100%; border-left: 0; border-top: 1px solid var(--line); transform: none; }
+    body.full.side-closed .side-tab, body.full #sideHide, body.full #officeWrap .legend, body.full .ver { display: none; }
+    /* One scroll for the whole list instead of three small ones. */
+    #sideList { overflow-y: auto; overscroll-behavior: contain; }
+    #sideList .side-head { padding-block: 10px 8px; border-bottom: 0; }
+    #sideList > .asks, #sideList > .away { max-height: none; }
+    #sideList > .side-body { flex: none; overflow: visible; }
     body.full h1, body.full .summary { display: none; }
     body.full header { flex-wrap: wrap; }
     /* Menus span the screen under the toolbar instead of hanging off their button. */
     body.full .settings-panel { position: fixed; left: auto; right: 12px; max-width: calc(100vw - 24px); top: calc(var(--bar, 53px) + 6px); max-height: calc(100dvh - var(--bar, 53px) - 24px); }
     body.full .controls { flex-wrap: wrap; row-gap: 6px; }
   }
+  .clash { display: flex; align-items: flex-start; gap: 5px; font-size: 12.5px; line-height: 1.45; color: var(--waiting); overflow-wrap: anywhere; }
+  .clash .ui-ico { margin-top: 2px; }
+  #detailBody .clash { margin: 8px 6px 0; }
+  .srow .st .warn { color: var(--waiting); }
+  /* ---- answering an agent, and what happened while you were away */
+  .asks { flex: none; max-height: 62%; overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--line); }
+  .ask { display: flex; flex-direction: column; gap: 9px; padding: 12px 16px 14px; border-left: 3px solid var(--waiting); }
+  .ask + .ask { border-top: 1px solid var(--line); }
+  .ask-top { display: flex; align-items: center; gap: 7px; font-size: 13.5px; }
+  .ask-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ask-top span { margin-left: auto; flex: none; font-size: 12px; color: var(--muted); }
+  .ask pre { margin: 0; padding: 9px 11px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 6%, var(--panel)); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ask fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .ask legend { padding: 0; margin-bottom: 7px; font-size: 13.5px; font-weight: 600; }
+  .ask .opt { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .ask .opt:has(input:checked) { border-color: var(--tool); background: color-mix(in srgb, var(--tool) 9%, var(--panel)); }
+  .ask .opt input { margin: 3px 0 0; accent-color: var(--tool); color-scheme: light dark; }
+  .ask .opt small { display: block; color: var(--muted); font-size: 12px; }
+  .field { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; }
+  .field:focus-visible { outline: 2px solid var(--tool); outline-offset: 1px; }
+  .ask-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ask-btns .btn { min-height: 34px; font-size: 13px; color: var(--ink); }
+  .btn.primary { border-color: var(--ink); background: var(--ink); color: var(--panel) !important; font-weight: 600; }
+  .btn.primary:hover { opacity: .88; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.quiet { border-color: transparent; background: none; color: var(--muted) !important; }
+  .ask-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .ask-note.bad { color: var(--error); }
+  .away { flex: none; max-height: 46%; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .away-head { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
+  .away-head .icon-btn { margin-left: auto; width: 26px; height: 26px; }
+  .away-row { display: block; width: 100%; margin-top: 10px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+  .away-row > span { display: flex; align-items: center; gap: 6px; }
+  .away-row .agent-logo { width: 16px; height: 16px; }
+  .away-row em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--s); }
+  .away-row p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .away details { margin-top: 3px; font-size: 12px; color: var(--muted); }
+  .away summary { cursor: pointer; }
+  .away details div { font: 11.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+  .side-tab.needs { border-color: var(--waiting); color: var(--waiting); }
+  .prefs-panel .sub { margin: 0 2px 10px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+  .prefs-panel .sub p { margin: 0 0 6px; }
+  .prefs-panel .sub code { display: block; margin: 2px 0 8px; font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); overflow-wrap: anywhere; user-select: all; }
+  .prefs-panel .sub code.pin { font-size: 22px; letter-spacing: .14em; }
+  .pair { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: var(--bg); }
+  .pair form { display: flex; flex-direction: column; gap: 12px; width: min(320px, 100%); }
+  .pair h2 { margin: 0; font-size: 19px; }
+  .pair p { margin: 0; color: var(--muted); }
+  .pair .field { font-size: 24px; letter-spacing: .2em; text-align: center; }
+  .pair .btn { min-height: 42px; font-size: 15px; }
+  @media (max-width: 760px) { .field { font-size: 16px; } .ask-btns .btn { min-height: 42px; padding-inline: 16px; font-size: 14px; } }
   .stuck { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--error); white-space: nowrap; }
   .ui-ico { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .card.is-stuck { border-color: color-mix(in srgb, var(--error) 45%, var(--line)); }
@@ -434,6 +496,15 @@
             <label class="tog" id="notifyToggle"><span data-t="notify"></span><input type="checkbox" role="switch" id="notify"></label>
           </div>
           <p class="tog-note" id="notifyNote" data-t="notifyBlocked" hidden></p>
+          <div id="ownerSettings" hidden>
+            <p class="ask-note bad" id="ownerBad" role="alert" hidden></p>
+            <label class="tog"><span data-t="answerHere"></span><input type="checkbox" role="switch" id="setHook"></label>
+            <div class="sub"><p data-t="answerHereNote"></p></div>
+            <label class="tog"><span data-t="phoneT"></span><input type="checkbox" role="switch" id="setPhone"></label>
+            <div class="sub" id="phoneInfo"></div>
+            <label class="tog"><span data-t="alertsT"></span><input type="checkbox" role="switch" id="setNtfy"></label>
+            <div class="sub" id="ntfyInfo"></div>
+          </div>
         </div>
       </details>
     </div>
@@ -454,10 +525,13 @@
     <div class="side-pane" id="sideList">
       <div class="side-head"><b id="sideTitle"></b><span class="side-count" id="sideCount"></span>
         <button class="icon-btn" id="sideHide"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L21 12l-6.5 6.5M3 12h17"/></svg></button></div>
+      <div class="asks" id="asks" aria-live="polite" hidden></div>
+      <div class="away" id="away" hidden></div>
       <div class="side-body" id="sideRows"></div>
     </div>
     <div class="side-pane" id="sideDetail" inert>
       <div class="side-head"><button class="icon-btn" id="sideBack"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button><b id="detailTitle"></b></div>
+      <div class="asks" id="detailAsks" hidden></div>
       <div class="side-body" id="detailBody"></div>
     </div>
   </aside>
@@ -467,6 +541,15 @@
 <div class="conn" id="conn" data-t="disconnected"></div>
 <div class="tip" id="tip"></div>
 <div class="ver" id="ver"></div>
+<div class="pair" id="pair" hidden>
+  <form id="pairForm">
+    <h2 data-t="pairTitle"></h2>
+    <p data-t="pairHelp"></p>
+    <input class="field" id="pairCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required data-a="pairTitle">
+    <p class="ask-note bad" id="pairBad" role="alert" data-t="pairBad" hidden></p>
+    <button class="btn primary" data-t="pairBtn"></button>
+  </form>
+</div>
 <script src="/i18n.js"></script>
 <script src="/office.js"></script>
 <script src="/popout.js"></script>
@@ -508,6 +591,15 @@ const store = (() => {
   const set = (k, v) => { fallback.set(k, v); try { localStorage.setItem('wmad.' + k, JSON.stringify(v)); } catch {} };
   return { get, set };
 })();
+
+// The token that lets this browser answer agents (see src/access.js). It stays
+// in this origin's storage, never in a cookie other localhost ports would get.
+const TICKET = (location.hash.match(/^#t=(\d+\.[0-9a-f]+\.[0-9a-f]+)$/) || [])[1];
+if (TICKET) history.replaceState(null, '', location.pathname + location.search);
+let me = { can: false, remote: false, demo: false };
+const api = (url, o = {}) => fetch(url, { ...o, headers: { ...o.headers, ...(store.get('token', '') ? { 'x-wmad-token': store.get('token', '') } : {}) } });
+const post = (url, body) => api(url, { method: 'POST', headers: { 'x-whatsmyagentdoing': 'page', 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  .then(async (r) => ({ ok: r.ok, ...(await r.json().catch(() => ({}))) }), () => ({ ok: false }));
 
 const PREF_DEFAULTS = { view: 'office', quality: 'mid', scene: 'office', agents: [], showSub: false, showIdle: false, showAgent: true, showTitle: 'needs', sound: false, notify: true, side: true, lang: 'auto' };
 function validAgentId(v) {
@@ -561,6 +653,8 @@ const state = {
   skew: 0,
   prev: new Map(),
   prevStuck: new Set(),
+  prevClash: new Set(),
+  prevAsk: new Map(),
   flash: new Set(),
 };
 let popout = null;
@@ -662,6 +756,16 @@ function renderToday() {
     <div class="today-note">${esc(L.summaryNote)}</div>`;
 }
 
+const WARN = '<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.2a2 2 0 0 1 3.4 0l7.6 13.1A2 2 0 0 1 19.6 20H4.4a2 2 0 0 1-1.7-2.7z"/><path d="M12 9.5v4.2M12 16.6v.1"/></svg>';
+function clashText(s) {
+  const c = s.clash?.[0];
+  if (!c) return '';
+  const who = c.by.map((k) => state.data.sessions.find((x) => x.key === k)).filter(Boolean)
+    .map((x) => (AGENT_NAME[x.agent] || x.agent) + (x.title ? ` (${x.title})` : '')).join(', ');
+  return c.file ? L.clash(who, c.file) + (s.clash.length > 1 ? ` +${s.clash.length - 1}` : '') : L.clashAny(who);
+}
+const clashLine = (s) => (s.clash ? `<div class="clash">${WARN}<span>${esc(clashText(s))}</span></div>` : '');
+
 function card(s, now) {
   const project = s.project || (s.cwd ? s.cwd : '—');
   const title = s.title && s.title !== project ? `<div class="title" title="${esc(s.title)}">${esc(s.title)}</div>` : '';
@@ -682,7 +786,7 @@ function card(s, now) {
     </div>
     ${title}
     <div class="status"><span class="ind"><i></i><i></i><i></i></span><span class="lbl">${esc(L[s.status] || s.status)}</span>${act}${stuck}</div>
-    ${err}${q}${r}${ctx}
+    ${clashLine(s)}${err}${q}${r}${ctx}
     <div class="foot"><span class="model">${esc((s.model || '') + sub)}</span>${resumeCmd(s) ? `<button class="copy" data-copy="${esc(resumeCmd(s))}">${L.copy}</button>` : ''}</div>
   </div>`;
 }
@@ -775,29 +879,33 @@ function onData(data) {
   state.skew = Date.now() - data.now;
   const first = state.prev.size === 0;
   state.flash.clear();
+  state.data = data; // clashText() looks up the other agent
   for (const s of data.sessions) {
     const before = state.prev.get(s.key);
     const wasStuck = state.prevStuck.has(s.key);
     const needsYou = s.status === 'waiting' || s.status === 'error';
+    const ask = s.requests?.at(-1)?.id, newAsk = ask && state.prevAsk.get(s.key) !== ask;
     let alert = null;
-    if (!first && before && before !== s.status && (needsYou || (s.status === 'done' && ACTIVE.has(before)))) {
+    if (!first && before && (before !== s.status || newAsk) && (needsYou || (s.status === 'done' && ACTIVE.has(before)))) {
       alert = s.status === 'done' ? L.doneNote(s.project || s.agent) : `${s.project || s.agent}: ${L[s.status]}`;
     } else if (!first && s.stuck && !wasStuck) {
       alert = `${s.project || s.agent}: ${L.stuck(s.stuck)}`;
+    } else if (!first && s.clash && !state.prevClash.has(s.key)) {
+      alert = `${s.project || s.agent}: ${clashText(s)}`;
     }
+    if (s.clash) state.prevClash.add(s.key); else state.prevClash.delete(s.key);
     if (alert) {
       state.flash.add(s.key);
-      if (!PIP && !s.subagent) {
+      if (!PIP && (!s.subagent || ask)) {
         if (state.notify && window.Notification && Notification.permission === 'granted') {
           try { new Notification(alert, { body: s.reply || s.activity || '', tag: s.key }); } catch {}
         }
         if (state.sound) chime(s.status === 'done' && !s.stuck ? 'done' : 'attention');
       }
     }
-    state.prev.set(s.key, s.status);
+    state.prev.set(s.key, s.status); state.prevAsk.set(s.key, ask);
     if (s.stuck) state.prevStuck.add(s.key); else state.prevStuck.delete(s.key);
   }
-  state.data = data;
   state.loaded = true;
   syncControls();
   applyLang(chooseLang(data.lang));
@@ -825,11 +933,41 @@ function chime(kind) {
 }
 
 function connect() {
-  const es = new EventSource('/events');
+  const es = new EventSource('/events' + (store.get('token', '') ? `?token=${store.get('token', '')}` : ''));
   const conn = document.getElementById('conn');
   es.onmessage = (e) => { conn.classList.remove('on'); onData(JSON.parse(e.data)); };
-  es.onerror = () => conn.classList.add('on');
+  // Back after a break: a restarted office may not know this browser any more.
+  let opened = false;
+  es.onopen = () => { if (opened) refreshOwner(); opened = true; };
+  es.onerror = () => {
+    conn.classList.add('on');
+    // Refused for good (this phone was unpaired): find out why instead of retrying.
+    if (es.readyState === EventSource.CLOSED) setTimeout(start, 3000);
+  };
 }
+async function start() {
+  if (TICKET && !start.redeemed) {
+    start.redeemed = true;
+    const r = await post('/api/pair', { code: TICKET });
+    if (r.token) store.set('token', r.token);
+  }
+  let r;
+  try { r = await api('/api/me', { cache: 'no-store' }); } catch { setTimeout(start, 3000); return; }
+  if (r.ok) me = await r.json(); // an older office still running after a git pull has no /api/me: just watch
+  const pairing = me.remote && !me.can;
+  document.getElementById('pair').hidden = !pairing;
+  document.querySelector('.wrap').inert = pairing;
+  if (pairing) return;
+  syncOwner();
+  connect();
+}
+document.getElementById('pairForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const box = document.getElementById('pairCode');
+  const r = await post('/api/pair', { code: box.value.trim() });
+  if (r.token) { store.set('token', r.token); location.reload(); return; }
+  document.getElementById('pairBad').hidden = false; box.select();
+});
 
 // Native disclosure keeps settings keyboard-accessible without a modal focus trap.
 const settingsMenu = document.getElementById('settingsMenu');
@@ -846,7 +984,11 @@ document.addEventListener('keydown', (e) => {
   const m = MENUS.find((x) => x.open);
   if (m) { m.open = false; m.querySelector('summary').focus(); }
 });
-settingsMenu.addEventListener('toggle', () => { if (settingsMenu.open) hideTip(); });
+settingsMenu.addEventListener('toggle', async () => {
+  if (!settingsMenu.open) return;
+  hideTip();
+  if (me.can && !me.remote) await refreshOwner(); // Tailscale may have started or stopped meanwhile
+});
 
 document.getElementById('qualSeg').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -893,7 +1035,44 @@ function syncControls() {
   document.getElementById('notifyToggle').style.display = perm === 'unsupported' ? 'none' : '';
   notifyBtn.checked = state.notify && perm === 'granted';
   document.getElementById('notifyNote').hidden = perm !== 'denied';
+  syncOwner();
 }
+// Settings that live on this computer rather than in the browser.
+let pin = null;
+// Redrawn on every update from the server: leave it alone unless it changed, or you couldn't select the text.
+function setHTML(id, html) {
+  const el = document.getElementById(id);
+  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+}
+async function refreshOwner() {
+  try { const r = await api('/api/me', { cache: 'no-store' }); if (r.ok) me = await r.json(); } catch {}
+  syncOwner();
+}
+function syncOwner() {
+  const own = me.can && !me.remote && !me.demo;
+  document.getElementById('ownerSettings').hidden = !own;
+  if (!own) return;
+  document.getElementById('setHook').checked = me.hook;
+  document.getElementById('setPhone').checked = me.phone;
+  document.getElementById('setNtfy').checked = !!me.ntfy;
+  setHTML('phoneInfo', !me.phone ? `<p>${esc(L.phoneNote)}</p>`
+    : !me.phoneUrl ? `<p>${esc(L.phoneOff)}</p>`
+      : `<p>${esc(L.phoneOpen)}</p><code>${esc(me.phoneUrl)}</code>${pin ? `<p>${esc(L.pairCode)}</p><code class="pin">${esc(pin)}</code>` : ''}
+        <div class="ask-btns"><button class="btn" data-owner="pin">${esc(L.newCode)}</button><button class="btn quiet" data-owner="unpair">${esc(L.unpair)}</button></div>`);
+  setHTML('ntfyInfo', `<p>${esc(L.alertsNote)}</p>${me.ntfy ? `<code>${esc(me.ntfy)}</code>` : ''}`);
+}
+async function saveOwner(body) {
+  const r = await post('/api/settings', body);
+  const bad = document.getElementById('ownerBad');
+  bad.hidden = !!r.ok; bad.textContent = r.ok ? '' : r.error || L.disconnected;
+  if (r.ok) { me = { ...me, ...r }; pin = r.pin || null; syncOwner(); } else await refreshOwner();
+}
+for (const [id, k] of [['setHook', 'hook'], ['setPhone', 'phone'], ['setNtfy', 'ntfy']]) {
+  document.getElementById(id).addEventListener('change', (e) => saveOwner({ [k]: e.target.checked }));
+}
+document.getElementById('ownerSettings').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-owner]'); if (b) saveOwner({ [b.dataset.owner]: true });
+});
 notifyBtn.addEventListener('change', async () => {
   if (notifyBtn.checked && Notification.permission !== 'granted') {
     // The first time, ask the browser; a refusal leaves the switch off with a hint.
@@ -1029,7 +1208,7 @@ function renderSceneSel() {
   document.getElementById('sceneName').textContent = cur;
 }
 function loadScenes() {
-  return fetch('/api/scenes').then((r) => r.json()).then((d) => {
+  return api('/api/scenes').then((r) => r.json()).then((d) => {
     state.scenes = d.installed || [];
     state.available = d.available || [];
     renderSceneSel();
@@ -1094,7 +1273,8 @@ function renderVersion() {
 // a failed pull leaves the button for a manual try. WMAD_NO_UPDATE_CHECK=1 turns checking off.
 let autoUpdated = false;
 function loadVersion() {
-  fetch('/api/version', { cache: 'no-store' }).then((r) => r.json()).then((v) => {
+  api('/api/version', { cache: 'no-store' }).then((r) => r.json()).then((v) => {
+    if (!v.version) return;
     verInfo = v; renderVersion();
     if (!PIP && !autoUpdated && v.updateAvailable && v.canUpdate) { autoUpdated = true; document.getElementById('updBtn')?.click(); }
   }).catch(() => {});
@@ -1127,6 +1307,7 @@ popout = new OfficePopout({
 // Both windows share preferences; keep filters, language, scene and badges in
 // sync even when changes come from the compact window or another open tab.
 window.addEventListener('storage', (e) => {
+  if (e.key === 'wmad.token') { location.reload(); return; } // another tab was just let in
   if (e.key !== null && !Object.keys(PREF_DEFAULTS).some((k) => e.key === 'wmad.' + k)) return;
   Object.assign(state, readPreferences());
   renderLangMenu();
@@ -1140,7 +1321,6 @@ window.addEventListener('storage', (e) => {
 applyLang(chooseLang(null));
 syncControls();
 scenesReady.then(() => makeOffice());
-connect();
 // ---- full screen: the office fills the window; agents and their recent
 // conversation live in a side panel (list first, one agent on click).
 const sideEl = document.getElementById('side');
@@ -1154,10 +1334,10 @@ function hhmm(ms) {
   if (!ms) return '';
   return new Date(ms).toLocaleTimeString(langCode || undefined, { hour: '2-digit', minute: '2-digit' });
 }
-// How much of the office the open panel covers. On phones the panel is an
-// overlay over most of the screen, so the view doesn't move for it.
+const PHONE = matchMedia('(max-width: 760px)');
+// How much of the office the open panel covers. On phones it sits below the office.
 function panelInset() {
-  return state.full && state.side && !matchMedia('(max-width: 760px)').matches ? sideEl.getBoundingClientRect().width || 340 : 0;
+  return state.full && state.side && !PHONE.matches ? sideEl.getBoundingClientRect().width || 340 : 0;
 }
 function setSide(open, remember = true) {
   state.side = open;
@@ -1170,6 +1350,11 @@ function setSide(open, remember = true) {
     sideEl.classList.remove('opening'); void sideEl.offsetWidth; sideEl.classList.add('opening');
     clearTimeout(setSide.t); setSide.t = setTimeout(() => sideEl.classList.remove('opening'), 900);
   }
+}
+// The office is wider than a phone; start in the middle, where the desks are.
+function centerOffice() {
+  const w = document.getElementById('officeWrap');
+  w.scrollLeft = (w.scrollWidth - w.clientWidth) / 2;
 }
 function measureBar() {
   const h = document.querySelector('header').getBoundingClientRect().height;
@@ -1227,16 +1412,19 @@ function renderSide() {
   const now = Date.now() - state.skew;
   const list = visible();
   document.getElementById('sideCount').textContent = list.length;
-  document.getElementById('sideTabCount').textContent = `${L.agentsTitle} · ${list.length}`;
+  const asking = state.data.sessions.filter((s) => s.requests);
+  document.getElementById('sideTab').classList.toggle('needs', asking.length > 0);
+  document.getElementById('sideTabCount').textContent = asking.length ? `${L.needsYou} · ${asking.length}` : `${L.agentsTitle} · ${list.length}`;
+  fillAsks(document.getElementById('asks'), asking);
   const rows = GROUPS.map((g) => {
     const items = list.filter((s) => g.match(s.status));
     if (!items.length) return '';
     return `<div class="side-group">${esc(L[g.key])} · ${items.length}</div>` + items.map((s, i) => {
-      const act = s.stuck ? L.stuck(s.stuck) : s.activity || (s.status === 'done' && s.reply) || s.title || '';
+      const act = s.stuck ? L.stuck(s.stuck) : s.clash ? clashText(s) : s.activity || (s.status === 'done' && s.reply) || s.title || '';
       return `<button class="srow${s.subagent ? ' sub' : ''}" data-key="${esc(s.key)}" style="--s:${statusColor(s.status)};--i:${Math.min(i + (g.key === 'working' ? 3 : g.key === 'finished' ? 8 : 0), 14)}">
         ${agentLogo(s.agent) || '<span></span>'}<span class="nm">${esc(s.project || AGENT_NAME[s.agent] || s.agent)}</span>
         <span class="tm" data-time="${esc(s.key)}"></span>
-        <span class="st"><i></i><b>${esc(L[s.status] || s.status)}</b>${act ? `<span>${esc(act)}</span>` : ''}</span></button>`;
+        <span class="st"><i></i><b>${esc(L[s.status] || s.status)}</b>${act ? `<span${s.clash && !s.stuck ? ' class="warn"' : ''}>${esc(act)}</span>` : ''}</span></button>`;
     }).join('');
   }).join('');
   const box = document.getElementById('sideRows');
@@ -1280,6 +1468,7 @@ function renderDetail(scrollDown) {
   document.getElementById('detailTitle').innerHTML = `${agentLogo(s.agent)}${esc(s.project || AGENT_NAME[s.agent] || s.agent)}`;
   // Fetch again whenever the agent logged something new.
   if (convo.at !== s.lastEventAt && !convo.busy) loadConvo(s);
+  fillAsks(document.getElementById('detailAsks'), s.requests ? [s] : []);
   const body = document.getElementById('detailBody');
   const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 60;
   const msgs = convo.private ? `<div class="msgs-note">${esc(L.privateNote)}</div>`
@@ -1292,6 +1481,7 @@ function renderDetail(scrollDown) {
   const html = `
     ${s.title && s.title !== s.project ? `<div class="dtitle">${esc(s.title)}</div>` : ''}
     <div class="dstatus" style="--s:${statusColor(s.status)}"><i></i><b>${esc(L[s.status] || s.status)}</b>${s.activity ? `<span class="act">${esc(s.activity)}</span>` : ''}${s.stuck ? `<span class="stuck">${esc(L.stuck(s.stuck))}</span>` : ''}</div>
+    ${clashLine(s)}
     <dl class="dmeta">
       <dt>${esc(L.modelL)}</dt><dd>${esc(s.model || '—')}${s.subagent ? ` · ${esc(L.sub)}` : ''}</dd>
       <dt>${esc(L.folderL)}</dt><dd class="mono" title="${esc(s.cwd || '')}">${esc(s.cwd || '—')}</dd>
@@ -1315,7 +1505,7 @@ async function loadConvo(s) {
   const key = s.key, at = s.lastEventAt;
   convo.busy = true;
   try {
-    const r = await fetch(`/api/transcript?key=${encodeURIComponent(key)}`);
+    const r = await api(`/api/transcript?key=${encodeURIComponent(key)}`);
     const d = await r.json().catch(() => ({}));
     if (convo.key !== key) return;
     convo = { key, at, messages: Array.isArray(d.messages) ? d.messages : [], private: !!d.private, busy: false };
@@ -1325,6 +1515,97 @@ async function loadConvo(s) {
   }
   if (sel === key) renderDetail();
 }
+
+// ---- answering an agent from here
+function askCard(s, r) {
+  const head = `<div class="ask-top">${agentLogo(s.agent)}<b>${esc(s.project || AGENT_NAME[s.agent] || s.agent)}</b><span>${esc(r.questions ? L.asksQuestion : r.tool)}</span></div>`;
+  const wrap = (body) => `<form class="ask" data-ask="${esc(r.id)}">${head}${body}<p class="ask-note bad" role="alert" hidden></p></form>`;
+  const terminal = `<button type="button" class="btn quiet" data-do="skip">${esc(L.inTerminal)}</button>`;
+  if (r.questions) {
+    return wrap(r.questions.map((q, i) => `<fieldset ${me.can ? '' : 'disabled'}><legend>${esc(q.question)}</legend>${q.options.map((o) =>
+      `<label class="opt"><input type="${q.multi ? 'checkbox' : 'radio'}" name="q${i}" value="${esc(o.label)}"><span>${esc(o.label)}${o.description && o.description !== o.label ? `<small>${esc(o.description)}</small>` : ''}</span></label>`).join('')}
+      <input class="field" name="o${i}" placeholder="${esc(L.otherAnswer)}" aria-label="${esc(L.otherAnswer)}" maxlength="2000"></fieldset>`).join('') +
+      (me.can ? `<div class="ask-btns"><button type="button" class="btn primary" data-do="allow">${esc(L.sendAnswer)}</button>${terminal}</div>` : `<p class="ask-note">${esc(L.readOnly)}</p>`));
+  }
+  const buttons = !me.can ? `<p class="ask-note">${esc(L.readOnly)}</p>` : `${r.tooLong ? `<p class="ask-note">${esc(L.tooLong)}</p>` : ''}
+    <input class="field" name="note" placeholder="${esc(L.denyNote)}" aria-label="${esc(L.denyNote)}" maxlength="2000">
+    <div class="ask-btns">${r.tooLong ? '' : `<button type="button" class="btn primary" data-do="allow">${esc(L.allow)}</button>`}<button type="button" class="btn" data-do="deny">${esc(L.deny)}</button>${r.codex ? terminal : ''}</div>`;
+  return wrap(`<pre>${esc(r.text)}</pre>${buttons}`); // in full above the buttons, so nothing is out of sight
+}
+// Oldest first, so a new request never pushes the one you're reading. Cards are
+// added and removed one by one: what you typed or picked in the others stays.
+function fillAsks(box, sessions) {
+  const list = sessions.flatMap((s) => s.requests.map((r) => ({ s, r }))).sort((a, b) => a.r.at - b.r.at);
+  const mode = `${langCode}:${me.can}`;
+  if (box.dataset.mode !== mode) { box.innerHTML = ''; box.dataset.mode = mode; }
+  const have = new Map([...box.children].map((el) => [el.dataset.ask, el]));
+  const want = new Set(list.map((x) => x.r.id));
+  for (const [id, el] of have) if (!want.has(id)) { el.remove(); box.dataset.moved = Date.now(); }
+  for (const { s, r } of list) if (!have.has(r.id)) { box.insertAdjacentHTML('beforeend', askCard(s, r)); box.dataset.moved = Date.now(); }
+  box.hidden = !list.length;
+}
+document.addEventListener('submit', (e) => { if (e.target.matches('.ask')) e.preventDefault(); });
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('.ask [data-do]'); if (!b) return;
+  const form = b.closest('.ask'), box = form.parentElement;
+  // A card that just appeared or moved under the pointer isn't what you were aiming at.
+  if (Date.now() - (box.dataset.moved || 0) < 700) return;
+  const id = form.dataset.ask, body = { id, decision: b.dataset.do };
+  const r = state.data.sessions.flatMap((s) => s.requests || []).find((x) => x.id === id);
+  const bad = form.querySelector('.ask-note.bad');
+  const fail = (text) => { bad.textContent = text; bad.hidden = false; };
+  if (body.decision === 'deny') body.note = form.elements.note.value;
+  if (body.decision === 'allow' && r?.questions) {
+    body.answers = {};
+    r.questions.forEach((q, i) => {
+      const picked = [...form.querySelectorAll(`[name="q${i}"]:checked`)].map((x) => x.value);
+      const other = form.elements[`o${i}`].value.trim();
+      body.answers[q.question] = (q.multi ? [...picked, other] : [other || picked[0]]).filter(Boolean).join(', ');
+    });
+    if (Object.values(body.answers).some((a) => !a)) { fail(L.answerAll); return; }
+  }
+  const buttons = form.querySelectorAll('button');
+  buttons.forEach((x) => (x.disabled = true));
+  const res = await post('/api/decide', body);
+  if (!res.ok) { buttons.forEach((x) => (x.disabled = false)); fail(L.answerFailed); }
+});
+
+// ---- while you were away: shown on the first sign of you after a break
+const AWAY_MS = 10 * 60_000, AWAY_ROWS = 12;
+let seen = store.get('seen', 0), awayData = null;
+function touch() {
+  const now = Date.now(), last = Math.max(seen, store.get('seen', 0)); // you may have been active in another tab
+  if (now - last < 5000) return;
+  if (last && now - last > AWAY_MS && !state.loaded) return; // the page is still opening
+  seen = now; store.set('seen', now);
+  if (last && now - last > AWAY_MS && state.loaded && !PIP) showAway(last);
+}
+async function showAway(since) {
+  const files = await api(`/api/away?since=${since - state.skew}`).then((r) => r.json()).then((d) => d.files || {}, () => ({}));
+  // Whoever is still working is in the list below. Needs you first, then those that changed files, then the latest.
+  const rank = (s) => (GROUPS[0].match(s.status) ? 0 : s.files.length ? 1 : 2);
+  const rows = state.data.sessions.filter((s) => !s.subagent && s.lastEventAt > since - state.skew && s.status !== 'idle' && !ACTIVE.has(s.status))
+    .map((s) => ({ ...s, files: files[s.key] || [] })).sort((a, b) => rank(a) - rank(b) || b.lastEventAt - a.lastEventAt);
+  if (!rows.length) return;
+  awayData = { ms: Date.now() - since, rows: rows.slice(0, AWAY_ROWS), more: Math.max(0, rows.length - AWAY_ROWS) };
+  renderAway();
+  if (!state.side) setSide(true, false);
+}
+function renderAway() {
+  const box = document.getElementById('away');
+  box.hidden = !awayData;
+  if (!awayData) return;
+  box.innerHTML = `<div class="away-head">${esc(L.awayTitle(dur(awayData.ms).replace(/ \d+s$/, '')))}<button class="icon-btn" data-away="close" aria-label="${esc(L.close)}" title="${esc(L.close)}"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` +
+    awayData.rows.map((s) => `<button class="away-row" data-away="${esc(s.key)}" style="--s:${statusColor(s.status)}"><span>${agentLogo(s.agent)}<b>${esc(s.project || AGENT_NAME[s.agent] || s.agent)}</b><em>${esc(L[s.status])}</em></span>${
+      s.reply || s.title ? `<p>${esc(s.reply || s.title)}</p>` : ''}</button>${
+      s.files.length ? `<details><summary>${esc(L.filesChanged(s.files.length))}</summary>${s.files.map((f) => `<div>${esc(f)}</div>`).join('')}</details>` : ''}`).join('') +
+    (awayData.more ? `<p class="ask-note">+${awayData.more}</p>` : '');
+}
+document.getElementById('away').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-away]'); if (!b) return;
+  if (b.dataset.away === 'close') { awayData = null; renderAway(); } else openDetail(b.dataset.away);
+});
+for (const ev of ['pointermove', 'pointerdown', 'keydown', 'focus']) addEventListener(ev, touch, { passive: true });
 
 document.getElementById('sideHide').addEventListener('click', () => setSide(false));
 document.getElementById('sideTab').addEventListener('click', () => setSide(true));
@@ -1338,15 +1619,16 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && state.full && sel) closeDetail();
 });
 addEventListener('resize', () => { if (!state.full) return; measureBar(); office?.setInset(panelInset(), false); });
+PHONE.addEventListener('change', centerOffice);
 if (state.full) {
   document.body.classList.add('full');
-  requestAnimationFrame(measureBar);
-  // On a phone the panel would cover the office, so it starts folded away.
-  setSide(state.side && !matchMedia('(max-width: 760px)').matches, false);
+  requestAnimationFrame(() => { measureBar(); centerOffice(); });
+  setSide(state.side || PHONE.matches, false);
   syncFull();
 }
 
 setInterval(tickTimes, 1000);
+start();
 </script>
 </body>
 </html>

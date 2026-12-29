@@ -65,6 +65,21 @@ test('install keeps other settings and hooks, is idempotent, and uninstall remov
   assert.deepEqual(JSON.parse(fs.readFileSync(fresh, 'utf8')), {});
 });
 
+test('a linked, private settings file stays both, and a hook sharing our group survives', { skip: process.platform === 'win32' }, t => {
+  const root = tmp(t), hook = load(path.join(__dirname, '../src/hook.js'), root);
+  const real = path.join(root, 'dotfiles.json'), file = path.join(root, 'settings.json');
+  fs.writeFileSync(real, '{}', { mode: 0o600 });
+  fs.symlinkSync(real, file);
+  hook.install(file);
+  const d = JSON.parse(fs.readFileSync(real, 'utf8'));
+  d.hooks.PermissionRequest[0].hooks.push({ type: 'command', command: 'say hi' });
+  fs.writeFileSync(real, JSON.stringify(d));
+  hook.uninstall(file);
+  assert.deepEqual(JSON.parse(fs.readFileSync(real, 'utf8')), { hooks: { PermissionRequest: [{ matcher: '', hooks: [{ type: 'command', command: 'say hi' }] }] } });
+  assert.equal(fs.lstatSync(file).isSymbolicLink(), true);
+  assert.equal(fs.statSync(real).mode & 0o777, 0o600);
+});
+
 test('a Claude session waits for you until its log moves past the prompt', t => {
   const root = tmp(t);
   const log = path.join(root, '.claude/projects/proj/sess-1.jsonl');
@@ -90,6 +105,7 @@ test('a Claude session waits for you until its log moves past the prompt', t => 
 test('cli.js --hook records from stdin, prints nothing and always exits 0', t => {
   const root = tmp(t);
   const env = { ...process.env, HOME: root, USERPROFILE: root, WMAD_NO_UPDATE_CHECK: '1' };
+  delete env.CLAUDE_CONFIG_DIR; delete env.CODEX_HOME; // the real settings
   const run = (input) => execFileSync(process.execPath, [CLI, '--hook'], { env, input, encoding: 'utf8' });
   assert.equal(run(JSON.stringify({ session_id: 'abc', notification_type: 'permission_prompt', message: 'Claude needs your permission' })), '');
   assert.equal(run('garbage'), '');
