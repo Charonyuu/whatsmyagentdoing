@@ -496,6 +496,7 @@
             <label class="tog" id="notifyToggle"><span data-t="notify"></span><input type="checkbox" role="switch" id="notify"></label>
           </div>
           <p class="tog-note" id="notifyNote" data-t="notifyBlocked" hidden></p>
+          <p class="tog-note" id="ownerHint" data-t="readOnly" hidden></p>
           <div id="ownerSettings" hidden>
             <p class="ask-note bad" id="ownerBad" role="alert" hidden></p>
             <label class="tog"><span data-t="answerHere"></span><input type="checkbox" role="switch" id="setHook"></label>
@@ -1051,6 +1052,7 @@ async function refreshOwner() {
 function syncOwner() {
   const own = me.can && !me.remote && !me.demo;
   document.getElementById('ownerSettings').hidden = !own;
+  document.getElementById('ownerHint').hidden = me.can || me.remote || me.demo;
   if (!own) return;
   document.getElementById('setHook').checked = me.hook;
   document.getElementById('setPhone').checked = me.phone;
@@ -1529,7 +1531,7 @@ function askCard(s, r) {
   }
   const buttons = !me.can ? `<p class="ask-note">${esc(L.readOnly)}</p>` : `${r.tooLong ? `<p class="ask-note">${esc(L.tooLong)}</p>` : ''}
     <input class="field" name="note" placeholder="${esc(L.denyNote)}" aria-label="${esc(L.denyNote)}" maxlength="2000">
-    <div class="ask-btns">${r.tooLong ? '' : `<button type="button" class="btn primary" data-do="allow">${esc(L.allow)}</button>`}<button type="button" class="btn" data-do="deny">${esc(L.deny)}</button>${r.codex ? terminal : ''}</div>`;
+    <div class="ask-btns">${r.tooLong ? '' : `<button type="button" class="btn primary" data-do="allow">${esc(L.allow)}</button>`}<button type="button" class="btn" data-do="deny">${esc(L.deny)}</button>${r.silent || r.codex ? terminal : ''}</div>`;
   return wrap(`<pre>${esc(r.text)}</pre>${buttons}`); // in full above the buttons, so nothing is out of sight
 }
 // Oldest first, so a new request never pushes the one you're reading. Cards are

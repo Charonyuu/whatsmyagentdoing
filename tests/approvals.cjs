@@ -109,8 +109,32 @@ test('scripts, plans, a closed office and bad input never wait', async () => {
   assert.equal((await p.done).out, '', 'back to the terminal');
 });
 
+test('a Claude subagent, which may show no prompt meanwhile, only waits while an office page is open', async () => {
+  const open = path.join(home, '.whatsmyagentdoing/office-open');
+  fs.rmSync(open, { force: true });
+  assert.deepEqual(await runHook(ask({ agent_id: 'a1' })).done, { out: '', code: 0 });
+  approvals.markOpen();
+  const p = runHook(ask({ agent_id: 'a1' }));
+  const r = await request();
+  assert.equal(approvals.view(r).silent, true, 'so the page offers to hand it back');
+  approvals.decide({ id: r.id, decision: 'skip' });
+  assert.equal((await p.done).out, '');
+  fs.rmSync(open);
+  const main = runHook(ask());
+  const m = await request();
+  assert.equal(approvals.view(m).silent, false);
+  approvals.decide({ id: m.id, decision: 'deny' });
+  await main.done;
+});
+
 test('Codex gives up after its wait and asks in its own window', async () => {
+  approvals.markOpen();
+  const start = Date.now();
   assert.equal(await approvals.ask(ask(), { agent: 'codex', wait: 60, poll: 10 }), '');
+  assert.ok(Date.now() - start >= 50, 'it did wait');
+  setTimeout(() => fs.rmSync(path.join(home, '.whatsmyagentdoing/office-open')), 50);
+  assert.equal(await approvals.ask(ask(), { agent: 'codex', wait: 20_000, poll: 10 }), '');
+  assert.ok(Date.now() - start < 10_000, 'closing the office ends the wait');
   assert.deepEqual(files(), []);
 });
 

@@ -58,7 +58,10 @@ const sign = (text) => crypto.createHmac('sha256', key()).update(text).digest('h
 const RUN = process.env.WMAD_RUN || crypto.randomBytes(16).toString('hex');
 const newEpoch = () => setConfig({ phoneEpoch: crypto.randomBytes(8).toString('hex') });
 const token = (remote) => sign(remote ? `phone:${config().phoneEpoch}` : `desktop:${RUN}`);
-const allowed = (value, remote) => typeof value === 'string' && value !== '' && (!remote || !!config().phoneEpoch) && same(value, token(remote));
+function allowed(value, remote) {
+  if (typeof value !== 'string' || !value || (remote && !config().phoneEpoch)) return false;
+  try { return same(value, token(remote)); } catch { return false; } // no key can be made: nobody may act
+}
 
 // A ticket opens this computer's browser. Any of our processes can make one
 // without asking the server, and it only fits the office on that port.

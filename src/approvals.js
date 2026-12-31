@@ -7,9 +7,9 @@
 // the agent then asks in its own window, as it does without the hook.
 //
 // Claude Code shows its own prompt while the hook waits, so whichever is
-// answered first counts and the hook can wait as long as it takes. Codex shows
-// nothing until the hook returns, so there it waits a minute at most, and only
-// while an office page is open.
+// answered first counts and the hook can wait as long as it takes. Codex, and a
+// Claude Code subagent in the background, show nothing until the hook returns,
+// so there it waits a minute at most, and only while an office page is open.
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -22,7 +22,7 @@ const DIR = () => path.join(HOME(), 'requests');
 const OPEN = () => path.join(HOME(), 'office-open');
 const OPEN_MS = 15_000;
 const CLAUDE_WAIT_MS = 3590_000; // just under the hook's own timeout (hook.js)
-const CODEX_WAIT_MS = 60_000;
+const SILENT_WAIT_MS = 60_000;
 const TEXT_MAX = 20_000;
 const ID = /^[0-9a-f]{24}$/;
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -61,14 +61,19 @@ function scripted(pid = process.ppid) {
   return false;
 }
 
+// Nothing is asked in the terminal until the hook returns. The hook isn't told
+// whether a subagent runs in the background, so every subagent counts.
+const silent = (agent, d) => agent === 'codex' || !!d.agent_id;
+
 function waitFor(agent, d, env, now) {
   // Approving a plan also picks what happens next, so that stays in the terminal.
   if (d.tool_name === 'ExitPlanMode') return 0;
-  if (agent === 'codex') return officeOpen(now) ? CODEX_WAIT_MS : 0;
+  const ms = !silent(agent, d) ? CLAUDE_WAIT_MS : officeOpen(now) ? SILENT_WAIT_MS : 0;
+  if (agent === 'codex' || !ms) return ms;
   const from = env.CLAUDE_CODE_ENTRYPOINT;
   if (!INTERACTIVE.has(from)) return 0;
   if (from !== 'cli' && (process.platform === 'win32' || scripted())) return 0;
-  return CLAUDE_WAIT_MS;
+  return ms;
 }
 
 function output(request, answer) {
@@ -88,7 +93,7 @@ async function ask(d, { agent = 'claude', env = process.env, wait, poll = 250 } 
   if (!ms) return '';
   const id = crypto.randomBytes(12).toString('hex');
   const request = { id, agent, sessionId: d.session_id, tool: d.tool_name, input: d.tool_input && typeof d.tool_input === 'object' ? d.tool_input : {},
-    cwd: typeof d.cwd === 'string' ? d.cwd : null, at: Date.now(), pid: process.pid };
+    cwd: typeof d.cwd === 'string' ? d.cwd : null, at: Date.now(), pid: process.pid, silent: silent(agent, d) };
   const cleanup = () => { drop(fileOf(id)); drop(fileOf(id, 'answer')); };
   // Answered in the terminal: the agent stops this process.
   for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(sig, () => { cleanup(); hook.clear(d.session_id); process.exit(0); });
@@ -97,7 +102,7 @@ async function ask(d, { agent = 'claude', env = process.env, wait, poll = 250 } 
     fs.writeFileSync(`${fileOf(id)}.tmp`, JSON.stringify(request), { mode: 0o600 });
     fs.renameSync(`${fileOf(id)}.tmp`, fileOf(id));
     const parent = process.ppid;
-    for (const until = Date.now() + ms; Date.now() < until && process.ppid === parent;) {
+    for (const until = Date.now() + ms; Date.now() < until && process.ppid === parent && (!request.silent || officeOpen());) {
       let answer = null;
       try { answer = JSON.parse(fs.readFileSync(fileOf(id, 'answer'), 'utf8')); } catch {}
       if (answer) {
@@ -149,7 +154,8 @@ function view(r) {
   }
   const text = visible(Object.entries(r.input)
     .map(([k, v]) => (k === 'command' && typeof v === 'string' ? v : `${k}: ${typeof v === 'string' ? v : JSON.stringify(v, null, 2)}`)).join('\n'));
-  return { id: r.id, at: r.at, tool: r.tool, codex: r.agent === 'codex', tooLong: text.length > TEXT_MAX, text: text.slice(0, TEXT_MAX) };
+  return { id: r.id, at: r.at, tool: r.tool, silent: r.silent === true || r.agent === 'codex',
+    codex: r.agent === 'codex', tooLong: text.length > TEXT_MAX, text: text.slice(0, TEXT_MAX) };
 }
 
 // body: { id, decision: allow | deny | skip, note?, answers? }. Throws with a reason when it can't be used.

@@ -40,11 +40,19 @@ test('codes work once, expire, and a pairing code dies after five wrong guesses'
   if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(home, '.whatsmyagentdoing/key')).mode & 0o777, 0o600);
 });
 
+test('a home folder that cannot hold the key means nobody may act, not a crash', () => {
+  const real = process.env.HOME, file = path.join(real, 'a-file');
+  fs.writeFileSync(file, '');
+  process.env.HOME = process.env.USERPROFILE = file;
+  try { assert.equal(access.allowed('stale', false), false); }
+  finally { process.env.HOME = process.env.USERPROFILE = real; }
+});
+
 test('only a Tailscale interface counts', () => {
   const v4 = (address, v6 = 'fd7a:115c:a1e0::1') => [{ family: 'IPv6', address: v6 }, { family: 'IPv4', address }];
   assert.equal(phone.tailscaleAddress({ utun3: v4('100.70.0.2', 'fe80::1') }), null, 'another VPN in the same range');
-  assert.equal(phone.tailscaleAddress({ en0: v4('192.168.1.5'), utun4: v4('100.69.10.81') }), '100.69.10.81');
-  assert.equal(phone.tailscaleAddress({ en0: v4('100.69.10.81'), utun3: v4('10.8.0.2'), utun5: v4('100.200.0.1') }), null);
+  assert.equal(phone.tailscaleAddress({ en0: v4('192.168.1.5'), utun4: v4('100.101.102.103') }), '100.101.102.103');
+  assert.equal(phone.tailscaleAddress({ en0: v4('100.101.102.103'), utun3: v4('10.8.0.2'), utun5: v4('100.200.0.1') }), null);
 });
 
 test('a ping goes out once per wait, after 20 seconds, and names only the agent', () => {

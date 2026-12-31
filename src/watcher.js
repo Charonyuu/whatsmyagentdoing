@@ -688,7 +688,8 @@ class Watcher extends EventEmitter {
       out.push(s);
     }
     // Copied histories (see applyClaude's _rootUuid) are one conversation:
-    // show the copy that was active most recently and hide the rest.
+    // show the copy that was active most recently and hide the rest, except
+    // one that is asking you something.
     const newestByRoot = new Map();
     for (const s of out) {
       if (s.agent !== 'claude' || s.subagent || !s._rootUuid) continue;
@@ -702,7 +703,9 @@ class Watcher extends EventEmitter {
       const kept = new Set(newestByRoot.values());
       for (let i = out.length - 1; i >= 0; i--) {
         const s = out[i];
-        if (s.agent === 'claude' && !s.subagent && s._rootUuid && !kept.has(s)) out.splice(i, 1);
+        if (s.agent !== 'claude' || s.subagent || !s._rootUuid || kept.has(s)) continue;
+        if (s.requests) s.daily = s.days = null; // the newest copy already counts this history
+        else out.splice(i, 1);
       }
     }
     out.push(...this.external);

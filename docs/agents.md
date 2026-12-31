@@ -69,6 +69,7 @@ When an agent asks for permission, the hook leaves the request in `~/.whatsmyage
 
 - **Claude Code** shows its own prompt at the same time. Whichever you answer first counts. After an hour only the terminal prompt remains.
 - **Codex** shows nothing while a hook runs. So the hook waits a minute at most, and only while an office page that can answer is open; then Codex asks in its own window. **Answer in the terminal** hands it back right away.
+- **Claude Code subagents** work like Codex here: one running in the background can't show its prompt until the hook is done, so the hook waits a minute at most, and only while an office page that can answer is open.
 - **Plans** are approved in the terminal, because that also picks what happens next.
 - **`claude -p` and SDK scripts** are left alone. On Windows, Claude Code in the desktop app or an editor is too, because the hook can't tell those apart from a script there.
 

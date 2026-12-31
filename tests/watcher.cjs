@@ -169,6 +169,10 @@ test('resumed Claude copies of one conversation show as a single session', t => 
   claude('other-chat', 'root-b', NOW - 3 * HOUR);
   f.watcher.tick();
   assert.deepEqual(Array.from(f.watcher.sessions(), s => s.id).sort(), ['newest-copy', 'other-chat']);
+  f.watcher.requests = new Map([['claude:older-copy', [{ tool: 'Bash', input: { command: 'ls' }, at: 1 }]]]);
+  const all = Array.from(f.watcher.sessions());
+  assert.deepEqual(all.map(s => s.id).sort(), ['newest-copy', 'older-copy', 'other-chat'], 'a copy that asks you something stays');
+  assert.deepEqual(all.filter(s => s.daily).map(s => s.id).sort(), ['newest-copy', 'other-chat'], 'without counting its history twice');
 });
 
 test('full mode reads a big log whole, keeping UTF-8 characters split across chunks', t => {
