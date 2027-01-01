@@ -492,6 +492,7 @@
             <label class="tog" id="idleToggle"><span data-t="showIdle"></span><input type="checkbox" role="switch" id="showIdle"></label>
             <label class="tog" id="agentBadgeToggle"><span data-t="showAgent"></span><input type="checkbox" role="switch" id="showAgent"></label>
             <div class="tog" id="titleToggle"><span data-t="showTitle"></span><span class="seg" id="titleSeg"><button data-v="off" data-t="titlesOff"></button><button data-v="needs" data-t="needsYou"></button><button data-v="all" data-t="titlesAll"></button></span></div>
+            <label class="tog" id="chatToggle"><span data-t="showChat"></span><input type="checkbox" role="switch" id="showChat"></label>
             <label class="tog" id="soundToggle"><span data-t="sound"></span><input type="checkbox" role="switch" id="sound"></label>
             <label class="tog" id="notifyToggle"><span data-t="notify"></span><input type="checkbox" role="switch" id="notify"></label>
           </div>
@@ -552,6 +553,7 @@
   </form>
 </div>
 <script src="/i18n.js"></script>
+<script src="/chat.js"></script>
 <script src="/office.js"></script>
 <script src="/popout.js"></script>
 
@@ -602,7 +604,7 @@ const api = (url, o = {}) => fetch(url, { ...o, headers: { ...o.headers, ...(sto
 const post = (url, body) => api(url, { method: 'POST', headers: { 'x-whatsmyagentdoing': 'page', 'content-type': 'application/json' }, body: JSON.stringify(body) })
   .then(async (r) => ({ ok: r.ok, ...(await r.json().catch(() => ({}))) }), () => ({ ok: false }));
 
-const PREF_DEFAULTS = { view: 'office', quality: 'mid', scene: 'office', agents: [], showSub: false, showIdle: false, showAgent: true, showTitle: 'needs', sound: false, notify: true, side: true, lang: 'auto' };
+const PREF_DEFAULTS = { view: 'office', quality: 'mid', scene: 'office', agents: [], showSub: false, showIdle: false, showAgent: true, showTitle: 'needs', showChat: true, sound: false, notify: true, side: true, lang: 'auto' };
 function validAgentId(v) {
   return typeof v === 'string' && v !== 'all' && /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(v) && !Object.hasOwn(Object.prototype, v);
 }
@@ -1010,9 +1012,11 @@ soundBox.addEventListener('change', () => {
   if (state.sound) chime('done'); // a preview, and the click unlocks audio for later alerts
 });
 showAgent.addEventListener('change', () => { state.showAgent = showAgent.checked; store.set('showAgent', state.showAgent); syncControls(); render(); });
+showChat.addEventListener('change', () => { state.showChat = showChat.checked; store.set('showChat', state.showChat); if (!state.showChat && office) office.talking = null; });
 document.getElementById('titleSeg').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   state.showTitle = b.dataset.v; store.set('showTitle', state.showTitle); syncControls();
+  if (office) office.talking = null; // the line being said may hold a title
 });
 
 const notifyBtn = document.getElementById('notify');
@@ -1030,6 +1034,8 @@ function syncControls() {
   document.querySelectorAll('#titleSeg button').forEach((b) => b.classList.toggle('on', b.dataset.v === state.showTitle));
   document.getElementById('agentBadgeToggle').style.display = view === 'office' ? '' : 'none';
   document.getElementById('titleToggle').style.display = view === 'office' ? '' : 'none';
+  showChat.checked = state.showChat;
+  document.getElementById('chatToggle').style.display = view === 'office' ? '' : 'none';
   popout?.sync(PIP, view);
   // On only when both the switch and the browser allow it; blocked shows how to unblock.
   const perm = window.Notification ? Notification.permission : 'unsupported';
@@ -1116,6 +1122,8 @@ const officeOpts = {
   onFrame: (renderer) => popout?.drawPreview(renderer),
   label: (s) => (s.agent === 'omp' && s.subagent && s.title) || s.project || AGENT_NAME[s.agent] || s.agent,
   subLabel: (s) => (s.title && s.title !== officeOpts.label(s) && (state.showTitle === 'all' || (state.showTitle === 'needs' && (s.status === 'waiting' || s.status === 'error'))) ? s.title : ''),
+  // Session titles switched off also keeps them, and the replies, out of the chatter.
+  chat: (a, b, clash) => (state.showChat && window.officeChat ? officeChat(a, b, L, { clash, content: state.showTitle !== 'off' }) : []),
   onHover(s, at, click) {
     // In full screen a click opens the agent in the side panel instead of pinning a card.
     if (click && state.full && s) { hideTip(); openDetail(s.key); return; }
@@ -1312,6 +1320,7 @@ window.addEventListener('storage', (e) => {
   if (e.key === 'wmad.token') { location.reload(); return; } // another tab was just let in
   if (e.key !== null && !Object.keys(PREF_DEFAULTS).some((k) => e.key === 'wmad.' + k)) return;
   Object.assign(state, readPreferences());
+  if (office) office.talking = null; // titles or chatter may just have been turned off
   renderLangMenu();
   hideTip();
   applyLang(chooseLang(state.data.lang));

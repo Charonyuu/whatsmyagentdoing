@@ -9,6 +9,7 @@
   const WALL_H = 2.4;
   const WORKING = new Set(['thinking', 'tool', 'typing', 'waiting', 'error']);
   const MAX_WANDERERS = 7;
+  const LINE_MS = 3400; // how long one line of a chat stays up
   const SPEED = 2.1; // tiles / second
 
   const SKIN = ['#f3cfb0', '#e5b38f', '#c98d66', '#9a6646', '#6e4630', '#f7dcc7'];
@@ -205,11 +206,15 @@
   // ---------------------------------------------------------------- office
 
   class Office {
-    constructor(root, { onHover, label, subLabel, onFrame, showAgent = true, compact = false } = {}) {
+    constructor(root, { onHover, label, subLabel, chat, onFrame, showAgent = true, compact = false } = {}) {
       this.root = root;
       this.onHover = onHover || (() => {});
       this.label = label || ((s) => s.project || s.agent);
       this.subLabel = subLabel || (() => '');
+      this.chat = chat || (() => []); // (session, session, clash) → [[0 or 1, text], …]
+      this.talking = null;
+      this.nextTalk = Date.now() + 4000;
+      this.said = new Map();
       this.onFrame = onFrame;
       this.showAgent = showAgent;
       this.compact = compact;
@@ -603,11 +608,71 @@
       let choice = weighted[0][0];
       for (const [q, w] of weighted) { r -= w; if (r <= 0) { choice = q; break; } }
       if (choice.desk) { choice.desk.napper = p.key; p.napDesk = choice.desk; }
-      choice.taken = p.key;
-      p.poi = choice;
+      this.take(p, choice, choice.act === 'nap' ? rand(25, 60) : choice.act === 'pingpong' ? rand(15, 30) : rand(8, 20));
+    }
+
+    take(p, poi, seconds) {
+      poi.taken = p.key;
+      p.poi = poi;
       p.until = Infinity; // set on arrival
-      p.stay = (choice.act === 'nap' ? rand(25, 60) : choice.act === 'pingpong' ? rand(15, 30) : rand(8, 20)) * 1000;
-      this.goTo(p, choice);
+      p.stay = seconds * 1000;
+      this.goTo(p, poi);
+    }
+
+    dozing(p, act = p.poi && p.poi.act) {
+      return act === 'nap' || (p.s.status === 'idle' && (act === 'couch' || act === 'beanbag' || !!(p.poi && p.poi.sleepy)));
+    }
+
+    // One conversation at a time: two off-duty people get together and talk
+    // about their work. Two who changed the same file call it out from wherever they are.
+    talk(now) {
+      const k = this.talking;
+      if (k) {
+        const here = k.who.every((p, i) => this.people.get(p.key) === p && p.mode === k.modes[i]);
+        const still = k.who.every((p) => !p.path.length);
+        if (!k.from && still) k.from = now;
+        if (!here || (k.from ? !still || now >= k.from + k.lines.length * LINE_MS : now > k.giveUp)) {
+          this.talking = null;
+          this.nextTalk = now + rand(8, 18) * 1000;
+          return;
+        }
+        for (const p of k.who) if (p.poi && !p.path.length) p.until = Math.max(p.until, now + 1500);
+        return;
+      }
+      if (now < this.nextTalk) return;
+      this.nextTalk = now + 3000;
+      // The same pair doesn't repeat the same news for a while.
+      for (const [pair, x] of this.said) if (now - x.at > 10 * 60_000) this.said.delete(pair);
+      const start = (a, b, news, clash, spot) => {
+        const pair = [a.key, b.key].sort().join('|') + (clash ? '|clash' : '');
+        if (this.said.get(pair)?.news === news) return false;
+        const lines = this.chat(a.s, b.s, clash);
+        if (!lines.length) return false;
+        this.said.set(pair, { news, at: now });
+        if (spot) { this.release(a); this.take(a, spot, 8); }
+        this.talking = { who: [a, b], modes: [a.mode, b.mode], lines, from: 0, giveUp: now + 20_000 };
+        return true;
+      };
+      const people = [...this.people.values()].filter((p) => !p.leaving && !p.s.subagent);
+      for (const b of people) {
+        for (const c of b.s.clash || []) {
+          const a = c.by.map((key) => this.people.get(key)).find((p) => p && people.includes(p) && p !== b);
+          // Once per pair, whatever the file: several shared files would otherwise take every turn.
+          if (a && !a.path.length && !b.path.length && start(a, b, 'clash', c)) return;
+        }
+      }
+      const off = people.filter((p) => p.mode === 'wander' && p.poi && !this.dozing(p)).sort(() => Math.random() - 0.5);
+      for (const b of off) {
+        if (b.path.length) continue;
+        for (const a of off) {
+          if (a === b) continue;
+          const far = (q) => Math.hypot(q.x - b.x, q.y - b.y);
+          const spot = !a.path.length && far(a) < 2.5 ? null
+            : this.plan.pois.filter((q) => !q.taken && !q.sleepy && far(q) < 5).sort((x, y) => far(x) - far(y))[0];
+          if (spot === undefined) continue;
+          if (start(a, b, [a, b].map((p) => `${p.key}@${p.s.lastEventAt}`).sort().join(), null, spot)) return;
+        }
+      }
     }
 
     setVisible(v) { this.visible = v; if (v) this.resize(); }
@@ -1406,7 +1471,7 @@
         }
       } else if (p.mode === 'wander') {
         const justDone = st === 'done' && Date.now() - (s.lastEventAt || 0) < 3 * 60_000;
-        const dozing = at.act === 'nap' || (st === 'idle' && (at.act === 'couch' || at.act === 'beanbag' || (p.poi && p.poi.sleepy)));
+        const dozing = this.dozing(p, at.act);
         if (justDone) {
           c.fillStyle = STATUS_COLOR.done;
           c.beginPath(); c.arc(x, y - 10, 7, 0, Math.PI * 2); c.fill();
@@ -1447,9 +1512,62 @@
           pill(sub, pal.text, pal.tagBg, top - 11 - (badge ? 11 : 8) - 9, alpha * 0.85, false, 150);
           c.font = font(600, 10);
         }
+        top -= sub ? 40 : 24;
       } else if (badge) {
         this.agentBadge(badge, x, top - 11);
+        top -= 22;
       }
+      c.restore();
+      return top;
+    }
+
+    // Everyone's badge and name, then the line being said on top of them all.
+    bubbles(heads) {
+      const k = this.talking;
+      const line = k && k.from && k.lines[Math.floor((Date.now() - k.from) / LINE_MS)];
+      let at = null;
+      for (const [p, head] of heads) {
+        const top = this.bubble(p, head);
+        if (line && k.who[line[0]] === p) at = { x: head.x, y: top };
+      }
+      if (at) this.speech(line[1], at.x, at.y);
+    }
+
+    speech(text, x, y) {
+      const c = this.ctx;
+      const maxW = 204, lh = 16;
+      c.save();
+      c.font = '500 12px ui-sans-serif, system-ui, -apple-system, "PingFang TC", sans-serif';
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      // Break between CJK characters (never before closing punctuation) and between words elsewhere.
+      const rows = [''];
+      for (let bit of text.match(/[\u2e80-\uffdc][、。，！？：；」』）]*|[^\s\u2e80-\uffdc]+|\s+/gu) || []) {
+        while (bit) {
+          const row = rows[rows.length - 1];
+          if (c.measureText(row + bit).width <= maxW) { rows[rows.length - 1] += bit; break; }
+          if (row) { rows.push(''); bit = bit.trimStart(); continue; }
+          let n = Math.max(1, bit.length - 1); // one word wider than the bubble
+          while (n > 1 && c.measureText(bit.slice(0, n)).width > maxW) n--;
+          rows[rows.length - 1] = bit.slice(0, n);
+          bit = bit.slice(n);
+          if (bit) rows.push('');
+        }
+      }
+      const w = Math.max(...rows.map((r) => c.measureText(r).width)) + 18;
+      const h = rows.length * lh + 10;
+      // Keep the whole bubble in view, clear of the side panel.
+      const m = c.getTransform();
+      const min = (4 * this.dpr - m.e) / m.a, max = ((this.cw - this.inset() - 4) * this.dpr - m.e) / m.a;
+      const left = Math.max(min, Math.min(x - w / 2, max - w));
+      const top = Math.max((4 * this.dpr - m.f) / m.d, y - h - 6);
+      c.shadowColor = 'rgba(0,0,0,.22)'; c.shadowBlur = 8 * this.dpr; c.shadowOffsetY = 2 * this.dpr;
+      this.roundRect(left, top, w, h, 9, this.pal.bubble);
+      c.shadowColor = 'transparent';
+      const tail = clamp(x, left + 12, left + w - 12);
+      c.beginPath(); c.moveTo(tail - 5, top + h - 0.5); c.lineTo(tail, top + h + 6); c.lineTo(tail + 5, top + h - 0.5); c.fill();
+      c.fillStyle = this.pal.bubbleInk;
+      rows.forEach((r, i) => c.fillText(r, left + 9, top + 5 + lh * (i + 0.5)));
       c.restore();
     }
 
@@ -1572,6 +1690,7 @@
           this.people.delete(k);
         }
       }
+      this.talk(wall);
       this.moveCat(dt, wall);
     }
 
@@ -1610,12 +1729,12 @@
         // Keep labels readable when the room is scaled down for PiP.
         c.save();
         c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-        for (const [p, at] of heads) this.bubble(p, {
+        this.bubbles(heads.map(([p, at]) => [p, {
           ...at, x: at.x * this.cam.zoom + this.cam.ox, y: at.y * this.cam.zoom + this.cam.oy,
-        });
+        }]));
         c.restore();
       } else {
-        for (const [p, at] of heads) this.bubble(p, at);
+        this.bubbles(heads);
       }
 
       if (this.offDuty > 0) {

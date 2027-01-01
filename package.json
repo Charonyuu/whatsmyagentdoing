@@ -52,6 +52,7 @@
     "test:report": "node --test tests/report.cjs",
     "test:act": "node --test tests/approvals.cjs tests/clash.cjs tests/access.cjs",
     "test:server": "node --test tests/server.cjs",
+    "test:chat": "node --test tests/chat.cjs",
     "test:clients": "node --test tests/clients.cjs",
     "test:ui:clients": "node tests/ui-clients.cjs"
   }

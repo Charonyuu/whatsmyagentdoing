@@ -452,6 +452,49 @@ async function drawnLogos(target) {
    await screenshot(phone,'phone');
    check('a page opened with a one-time code answers a request; on a phone the list sits below the office');
   }
+  if (!clientsOnly) {
+   const talker=await (await browser.newContext({viewport:{width:1280,height:800},locale:'zh-TW'})).newPage();
+   talker.on('pageerror',e=>errors.push(e.message));
+   await talker.addInitScript(()=>{window.EventSource=class {close(){}}});
+   const at=Date.now();
+   const team=[['claude','web','修好登入頁','登入頁修好了，問題出在 token 過期沒有重試。'],['codex','api','加上流量限制','已加上每分鐘 60 次的限制，測試全過。'],['gemini','web','整理首頁文案','首頁文案改短了，中英文都更新。']]
+    .map(([agent,project,title,reply],i)=>({key:`${agent}:t${i}`,id:`t${i}`,agent,project,title,reply,status:'done',changed:i+1,cwd:'/demo/'+project,lastEventAt:at-i*1000,turnStartedAt:at-60000,today:{turns:5,tokens:1000}}));
+   const spoken=()=>talker.evaluate(()=>{
+    const rows=[],own=office.speech;
+    office.speech=function(text,...a){rows.push(text);return own.call(this,text,...a)};
+    try {office.frame(performance.now());} finally {delete office.speech;}
+    return rows[0]||'';
+   });
+   for(const quality of ['mid','high']) {
+    await talker.goto(`${base}/?quality=${quality}`);
+    await talker.waitForFunction(q=>officeKind?.startsWith(q)&&!!office,quality);
+    await talker.evaluate(s=>onData({now:Date.now(),sessions:s}),team);
+    await talker.waitForFunction(q=>office.framesShown>4&&(q!=='high'||office.loaded),quality);
+    await talker.evaluate(()=>{office.nextTalk=0});
+    await talker.waitForFunction(()=>office.talking?.from,null,{timeout:30000});
+    assert.match(await spoken(),/^「.+」這輪跑完了，改了 \d 個檔。$/,quality);
+    await screenshot(talker,`chat-${quality}-1`);
+    await talker.waitForFunction(()=>Date.now()-office.talking.from>7000);
+    assert.match(await spoken(),/登入頁修好了|每分鐘 60 次|文案改短了/,'the reply follows');
+    await screenshot(talker,`chat-${quality}-2`);
+    await talker.evaluate(s=>onData({now:Date.now(),sessions:s.map((x,i)=>({...x,status:'tool',activity:'Edit a.js',clash:i?undefined:[{file:'src/server.js',by:[s[1].key]}]}))}),team);
+    await talker.waitForFunction(()=>{if(!office.talking)office.nextTalk=0;return office.talking?.from&&office.talking.modes[0]==='work'},null,{timeout:30000});
+    assert.equal(await spoken(),'等等，我也改了 server.js！');
+    assert.ok(await talker.evaluate(()=>{office.talking=null;office.nextTalk=0;for(const p of office.people.values())if(p.s.clash)p.s.clash=[{file:'other.js',by:p.s.clash[0].by}];office.talk(Date.now());return !office.talking}),'another shared file does not repeat it');
+    await screenshot(talker,`chat-${quality}-clash`);
+   }
+   await talker.setViewportSize({width:390,height:844});
+   await screenshot(talker,'chat-phone');
+   await talker.click('#settingsMenu > summary');
+   await talker.waitForFunction(()=>{if(!office.talking){office.said.clear();office.nextTalk=0;}return office.talking?.from},null,{timeout:30000});
+   await talker.click('#titleSeg [data-v=off]');
+   assert.equal(await spoken(),'','hiding titles ends the line on screen');
+   await talker.uncheck('#showChat');
+   assert.equal(await spoken(),'');
+   assert.equal(await talker.evaluate(()=>{office.said.clear();office.nextTalk=0;office.talk(Date.now());return office.talking}),null,'switched off, nobody talks');
+   await talker.context().close();
+   check('agents talk about their real work in 2D and 3D, call out a shared file, and the switch stops it');
+  }
   assert.deepEqual(errors,[]);check('no uncaught browser errors');
   console.log('TOTAL',checks.length);
  } finally {

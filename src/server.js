@@ -12,6 +12,7 @@ const STATIC = {
   '/office.js': ['office.js', 'text/javascript; charset=utf-8'],
   '/office3d.js': ['office3d.js', 'text/javascript; charset=utf-8'],
   '/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
+  '/chat.js': ['chat.js', 'text/javascript; charset=utf-8'],
   '/popout.js': ['popout.js', 'text/javascript; charset=utf-8'],
 };
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json' };
@@ -94,6 +95,8 @@ function view(s, now, { privacy }) {
     prompt: s.prompt,
     reply: s.reply,
     error: s.error,
+    // Files changed since the last prompt.
+    changed: s.turnStartedAt ? [...(s.files?.values() || [])].filter((at) => at >= s.turnStartedAt).length : 0,
     turnStartedAt: s.turnStartedAt,
     lastEventAt: s.lastEventAt || s.mtime,
     startedAt: s.startedAt,

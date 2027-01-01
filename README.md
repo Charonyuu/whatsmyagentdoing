@@ -38,7 +38,7 @@ Needs Node.js 18+ (22.13+ to include OpenCode, Hermes and OpenClaw). Nothing to 
 
 ## What you get
 
-**The office.** Agents that are working sit at their desks: a thought bubble while thinking, code scrolling on the monitor while a tool runs, standing up and waving when they need you. Recently finished ones go off duty and wander — coffee in the pantry, the couch, ping-pong, a nap at an empty desk. Hover anyone to see what they're on; click to open them in the side panel.
+**The office.** Agents that are working sit at their desks: a thought bubble while thinking, code scrolling on the monitor while a tool runs, standing up and waving when they need you. Recently finished ones go off duty and wander — coffee in the pantry, the couch, ping-pong, a nap at an empty desk. They also get together and talk about what they really did: what's done, how many files changed, the first sentence of the reply. When two change the same file, they call it out. The lines are filled-in templates, so no AI is called, no tokens are used and nothing is sent to your agents. Hover anyone to see what they're on; click to open them in the side panel.
 
 **Live status for every session:**
 
@@ -136,6 +136,8 @@ Each project row shows active time, turns, tokens, sessions, agents and up to th
 ## Privacy
 
 Nothing leaves your machine by default. The server binds to `127.0.0.1` only and rejects requests that aren't addressed to localhost. It tails the agents' own log files read-only and pushes statuses to the page over Server-Sent Events. No runtime dependencies — read `src/` in five minutes. With `--private`, prompts, replies and titles never reach the page.
+
+The office shows session titles and bits of replies as chatter. Before you share or record your screen, turn off **Office chatter** in Settings, or start with `--private`.
 
 Three things go further, each off until you turn it on in **Settings**:
 
