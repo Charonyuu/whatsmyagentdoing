@@ -1234,7 +1234,8 @@ export class Office3D extends window.Office {
       this.hit.push({ key: p.key, x0: sx - 18, x1: sx + 18, y0: sy - 24, y1: fy + 4 });
     }
     heads.sort((a, b) => b[2] - a[2]);
-    this.bubbles(heads);
+    if (this.bubbles) this.bubbles(heads);
+    else for (const [p, at] of heads) this.bubble(p, at); // a tab still on office.js from before v0.10
     if (this.offDuty > 0) {
       c.font = '600 11px ui-sans-serif, system-ui, -apple-system, "PingFang TC", sans-serif';
       c.textAlign = 'left';

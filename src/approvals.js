@@ -108,7 +108,10 @@ async function ask(d, { agent = 'claude', env = process.env, wait, poll = 250 } 
     for (const until = Date.now() + ms; !answer && Date.now() < until && process.ppid === parent && (!request.silent || officeOpen()); answer = read()) {
       await new Promise((r) => setTimeout(r, poll));
     }
-    if (!answer) return '';
+    if (!answer) {
+      if (process.ppid !== parent) hook.clear(d.session_id); // the agent is gone, so nobody is asking any more
+      return '';
+    }
     if (answer.decision !== 'skip') hook.clear(d.session_id);
     return output(request, answer);
   } finally { cleanup(); }

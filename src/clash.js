@@ -15,6 +15,8 @@ function clashes(sessions, status = (s) => s.status) {
     for (let x = s, n = 0; x?.parentId && n < 20; n++) { id = x.parentId; x = byId.get(`${s.agent}:${id}`); }
     return `${s.agent}:${id}`;
   };
+  // Subagents are often hidden, so their parent stands for them.
+  const lead = (s) => (s.subagent && byId.get(team(s))) || s;
   const byFile = new Map();
   for (const s of sessions) {
     for (const [file, at] of s.files || []) {
@@ -28,10 +30,9 @@ function clashes(sessions, status = (s) => s.status) {
     for (const { s, at } of edits) {
       if (!s.turnStartedAt || at < s.turnStartedAt || !BUSY.has(status(s))) continue;
       // The same instant means a forked conversation that copied its history.
-      const by = edits.filter((e) => team(e.s) !== team(s) && e.at >= s.turnStartedAt && e.at !== at).map((e) => e.s);
+      const by = edits.filter((e) => team(e.s) !== team(s) && e.at >= s.turnStartedAt && e.at !== at).map((e) => lead(e.s));
       if (!by.length) continue;
-      // Subagents are often hidden, so their parent carries the warning.
-      const shown = (s.subagent && byId.get(team(s))) || s;
+      const shown = lead(s);
       if (!out.has(shown)) out.set(shown, []);
       if (!out.get(shown).some((c) => c.file === file)) out.get(shown).push({ file, by });
     }

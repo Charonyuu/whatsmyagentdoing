@@ -182,6 +182,8 @@ test('resumed Claude copies of one conversation show as a single session', t => 
   check();
   f.watcher.waiting = new Map([['older-copy', { at: NOW - 1.5 * HOUR, message: 'Needs permission' }]]);
   assert.deepEqual(Array.from(f.watcher.sessions(), s => s.id).sort(), ['newest-copy', 'other-chat'], 'a prompt left behind long ago does not stay');
+  f.watcher.waiting = new Map([['older-copy', { at: NOW - HOUR - 5 * 60_000, message: 'Needs permission' }]]);
+  assert.deepEqual(Array.from(f.watcher.sessions(), s => s.id).sort(), ['newest-copy', 'other-chat'], 'not even when the newest copy finished soon after it');
 });
 
 test('full mode reads a big log whole, keeping UTF-8 characters split across chunks', t => {

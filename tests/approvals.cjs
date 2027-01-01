@@ -159,3 +159,16 @@ test('an answer given during the last pause still counts', async () => {
   approvals.decide({ id: r.id, decision: 'allow' });
   assert.match(await asked, /"behavior":"allow"/);
 });
+
+test('an agent that dies at its prompt does not leave a "waiting" mark', { skip: process.platform === 'win32' }, async () => {
+  const mark = path.join(home, '.whatsmyagentdoing/waiting/dead.json');
+  fs.mkdirSync(path.dirname(mark), { recursive: true });
+  fs.writeFileSync(mark, '{}');
+  const code = `require(${JSON.stringify(path.join(__dirname, '../src/approvals.js'))}).ask(${JSON.stringify(ask({ session_id: 'dead' }))}, { wait: 20000, poll: 50 })`;
+  const agent = spawn(process.execPath, ['-e', `require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(code)}], { stdio: 'ignore' }); setInterval(() => {}, 1000)`], { stdio: 'ignore' });
+  await request((r) => r.sessionId === 'dead');
+  agent.kill('SIGKILL');
+  for (let i = 0; i < 100 && fs.existsSync(mark); i++) await new Promise((ok) => setTimeout(ok, 50));
+  assert.equal(fs.existsSync(mark), false);
+  assert.equal(approvals.pending().some((r) => r.sessionId === 'dead'), false);
+});

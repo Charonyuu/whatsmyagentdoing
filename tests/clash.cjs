@@ -57,6 +57,8 @@ test('a warning needs two conversations in one file during a running turn', () =
   assert.deepEqual(who([a, S('sub', { subagent: true, parentId: 'a', files: { '/w/x': 160 } })]), [], 'its own subagent');
   assert.deepEqual(who([S('main', { files: {} }), S('sub', { subagent: true, parentId: 'main', files: { '/w/x': 150 } }), S('b', { status: 'done', files: { '/w/x': 160 } })]),
     [['main', [['/w/x', ['b']]]]], 'shown on the parent');
+  assert.deepEqual(who([a, S('main', { status: 'done', files: {} }), S('sub', { subagent: true, parentId: 'main', status: 'done', files: { '/w/x': 160 } })]),
+    [['a', [['/w/x', ['main']]]]], 'and named by the parent');
   const nested = [S('main', { files: { '/w/x': 150 } }), S('sub', { subagent: true, parentId: 'main', files: {} }), S('deep', { subagent: true, parentId: 'sub', files: { '/w/x': 160 } })];
   assert.deepEqual(who(nested), [], 'a subagent of a subagent is still the same team');
 });

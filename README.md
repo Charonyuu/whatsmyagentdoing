@@ -137,7 +137,7 @@ Each project row shows active time, turns, tokens, sessions, agents and up to th
 
 Nothing leaves your machine by default. The server binds to `127.0.0.1` only and rejects requests that aren't addressed to localhost. It tails the agents' own log files read-only and pushes statuses to the page over Server-Sent Events. No runtime dependencies — read `src/` in five minutes. With `--private`, prompts, replies and titles never reach the page.
 
-The office shows session titles and bits of replies as chatter. Before you share or record your screen, turn off **Office chatter** in Settings, or start with `--private`.
+The office shows session titles (or the start of your prompt when there is no title), file names and bits of replies as chatter. Before you share or record your screen, turn off **Office chatter** in Settings, or start with `--private`.
 
 Three things go further, each off until you turn it on in **Settings**:
 
