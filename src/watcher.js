@@ -705,7 +705,10 @@ class Watcher extends EventEmitter {
       for (let i = out.length - 1; i >= 0; i--) {
         const s = out[i];
         if (s.agent !== 'claude' || s.subagent || !s._rootUuid || kept.has(s)) continue;
-        if (s._loggedAt != null) s.daily = s.days = null; // the newest copy already counts this history
+        // shortcut: a terminal closed at its prompt leaves the same mark as one still asking, so the mark counts
+        // for 10 minutes of work in the newest copy; drop this once the hook reports closed terminals.
+        const asks = s.requests || (s._loggedAt != null && at(newestByRoot.get(s._rootUuid)) - s.lastEventAt < 10 * 60_000);
+        if (asks) s.daily = s.days = null; // the newest copy already counts this history
         else out.splice(i, 1);
       }
     }
