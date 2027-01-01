@@ -102,16 +102,15 @@ async function ask(d, { agent = 'claude', env = process.env, wait, poll = 250 } 
     fs.writeFileSync(`${fileOf(id)}.tmp`, JSON.stringify(request), { mode: 0o600 });
     fs.renameSync(`${fileOf(id)}.tmp`, fileOf(id));
     const parent = process.ppid;
-    for (const until = Date.now() + ms; Date.now() < until && process.ppid === parent && (!request.silent || officeOpen());) {
-      let answer = null;
-      try { answer = JSON.parse(fs.readFileSync(fileOf(id, 'answer'), 'utf8')); } catch {}
-      if (answer) {
-        if (answer.decision !== 'skip') hook.clear(d.session_id);
-        return output(request, answer);
-      }
+    const read = () => { try { return JSON.parse(fs.readFileSync(fileOf(id, 'answer'), 'utf8')); } catch { return null; } };
+    let answer = read();
+    // Read after every pause, so an answer given in the last one still counts.
+    for (const until = Date.now() + ms; !answer && Date.now() < until && process.ppid === parent && (!request.silent || officeOpen()); answer = read()) {
       await new Promise((r) => setTimeout(r, poll));
     }
-    return '';
+    if (!answer) return '';
+    if (answer.decision !== 'skip') hook.clear(d.session_id);
+    return output(request, answer);
   } finally { cleanup(); }
 }
 

@@ -169,10 +169,17 @@ test('resumed Claude copies of one conversation show as a single session', t => 
   claude('other-chat', 'root-b', NOW - 3 * HOUR);
   f.watcher.tick();
   assert.deepEqual(Array.from(f.watcher.sessions(), s => s.id).sort(), ['newest-copy', 'other-chat']);
-  f.watcher.requests = new Map([['claude:older-copy', [{ tool: 'Bash', input: { command: 'ls' }, at: 1 }]]]);
-  const all = Array.from(f.watcher.sessions());
-  assert.deepEqual(all.map(s => s.id).sort(), ['newest-copy', 'older-copy', 'other-chat'], 'a copy that asks you something stays');
-  assert.deepEqual(all.filter(s => s.daily).map(s => s.id).sort(), ['newest-copy', 'other-chat'], 'without counting its history twice');
+  f.watcher.requests = new Map([['claude:older-copy', [{ tool: 'Bash', input: { command: 'ls' }, at: NOW }]]]);
+  const check = () => {
+    const all = Array.from(f.watcher.sessions());
+    assert.deepEqual(all.map(s => s.id).sort(), ['newest-copy', 'older-copy', 'other-chat'], 'a copy that asks you something stays, and so does the one at work');
+    assert.deepEqual(all.filter(s => s.daily).map(s => s.id).sort(), ['newest-copy', 'other-chat'], 'without counting its history twice');
+    assert.equal(all.find(s => s.id === 'older-copy').status, 'waiting');
+  };
+  check();
+  f.watcher.requests = new Map(); // not answered here in time: the terminal asks now
+  f.watcher.waiting = new Map([['older-copy', { at: NOW, message: 'Needs permission' }]]);
+  check();
 });
 
 test('full mode reads a big log whole, keeping UTF-8 characters split across chunks', t => {

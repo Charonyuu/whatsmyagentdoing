@@ -151,3 +151,11 @@ test('what you see is what runs: hidden characters are spelled out and a cut tex
   assert.throws(() => approvals.answer({ id: long.id, decision: 'yes' }, [long]), /Unknown/);
   assert.throws(() => approvals.answer(null, [long]), /no longer/);
 });
+
+test('an answer given during the last pause still counts', async () => {
+  const before = new Set(files());
+  const asked = approvals.ask(ask({ session_id: 'late' }), { wait: 300, poll: 600 });
+  const r = approvals.pending().find((x) => !before.has(`${x.id}.json`));
+  approvals.decide({ id: r.id, decision: 'allow' });
+  assert.match(await asked, /"behavior":"allow"/);
+});

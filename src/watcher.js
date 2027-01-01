@@ -676,26 +676,27 @@ class Watcher extends EventEmitter {
       const asks = this.requests.get(`${s.agent}:${s.id}`);
       if (asks) {
         out.push({ ...s, status: 'waiting', activity: s.agent === 'codex' ? 'Needs your approval' : describeClaudeTool(asks[0].tool, asks[0].input),
-          requests: asks, lastEventAt: Math.max(s.lastEventAt || 0, asks[0].at) });
+          requests: asks, lastEventAt: Math.max(s.lastEventAt || 0, asks[0].at), _loggedAt: s.lastEventAt || 0 });
         continue;
       }
       // A permission prompt from the optional Claude Code hook, until the log moves on.
       const wait = s.agent === 'claude' && !s.subagent && this.waiting.get(s.id);
       if (wait && wait.at > (s.lastEventAt || 0)) {
-        out.push({ ...s, status: 'waiting', activity: wait.message || null, lastEventAt: wait.at });
+        out.push({ ...s, status: 'waiting', activity: wait.message || null, lastEventAt: wait.at, _loggedAt: s.lastEventAt || 0 });
         continue;
       }
       out.push(s);
     }
     // Copied histories (see applyClaude's _rootUuid) are one conversation:
-    // show the copy that was active most recently and hide the rest, except
-    // one that is asking you something.
+    // show the copy whose log moved most recently and hide the rest, except
+    // one that is asking you something (only those carry _loggedAt).
+    const at = (s) => s._loggedAt ?? s.lastEventAt ?? 0;
     const newestByRoot = new Map();
     for (const s of out) {
       if (s.agent !== 'claude' || s.subagent || !s._rootUuid) continue;
       const prev = newestByRoot.get(s._rootUuid);
-      if (!prev || (s.lastEventAt || 0) > (prev.lastEventAt || 0)
-        || ((s.lastEventAt || 0) === (prev.lastEventAt || 0) && (s.mtime || 0) > (prev.mtime || 0))) {
+      if (!prev || at(s) > at(prev)
+        || (at(s) === at(prev) && (s.mtime || 0) > (prev.mtime || 0))) {
         newestByRoot.set(s._rootUuid, s);
       }
     }
@@ -704,7 +705,7 @@ class Watcher extends EventEmitter {
       for (let i = out.length - 1; i >= 0; i--) {
         const s = out[i];
         if (s.agent !== 'claude' || s.subagent || !s._rootUuid || kept.has(s)) continue;
-        if (s.requests) s.daily = s.days = null; // the newest copy already counts this history
+        if (s._loggedAt != null) s.daily = s.days = null; // the newest copy already counts this history
         else out.splice(i, 1);
       }
     }
